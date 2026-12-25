@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <title>Arc: anime, manga and film tracker</title>
+  <script src="./support.js"></script>
+</head>
+
+<body>
+  <x-dc>
+    <helmet>
+      <link rel="preconnect" href="https://fonts.googleapis.com">
+      <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&amp;family=Figtree:wght@400;500;600;700&amp;display=swap"
+        rel="stylesheet">
+      <style>
+        body {
+          margin: 0;
+          background: #FBFAFF
+        }
+
+        a {
+          color: #5B3DF5
+        }
+
+        a:hover {
+          color: #3A22C4
+        }
+
+        button {
+          font-family: inherit;
+          cursor: pointer
+        }
+
+        button:focus-visible,
+        input:focus-visible,
+        textarea:focus-visible {
+          outline: 3px solid #5B3DF5;
+          outline-offset: 2px
+        }
+      </style>
+    </helmet>
+    <div style="min-height: 1000px; background: #FBFAFF; color: #16141F; font-family: Figtree, system-ui, sans-serif">
+      <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 0; max-width: 1280px; margin: 0 auto">
+
+        <aside aria-label="Main menu" style="flex: 0 0 236px; padding: 18px 16px; box-sizing: border-box">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 6px 12px 22px">
+            <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+              <path d="M5 28 A13 13 0 0 1 31 28" fill="none" stroke="#5B3DF5" stroke-width="6" stroke-linecap="round">
+              </path>
+              <circle cx="31" cy="28" r="3.5" fill="#FF6B4A"></circle>
+            </svg>
+            <span
+              style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 30px; letter-spacing: -0.02em">Arc</span>
+          </div>
+          <nav style="display: flex; flex-direction: column; gap: 4px">
+            <sc-for list="{{nav}}" as="n" hint-placeholder-count="3">
+              <button onClick="{{n.pick}}" aria-current="{{n.current}}"
+                style="display: flex; align-items: center; gap: 16px; height: 52px; padding: 0 14px; border: 0; border-radius: 999px; background: {{n.bg}}; color: #16141F; font-size: 19px; font-weight: {{n.weight}}; text-align: left">
+                <sc-if value="{{n.isHome}}" hint-placeholder-val="{{ false }}"><svg width="24" height="24"
+                    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{n.stroke}}"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path>
+                  </svg></sc-if><sc-if value="{{n.isLib}}" hint-placeholder-val="{{ false }}"><svg width="24"
+                    height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{n.stroke}}"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 2 15.5-3.5 1z"></path>
+                  </svg></sc-if><sc-if value="{{n.isProf}}" hint-placeholder-val="{{ false }}"><svg width="24"
+                    height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{n.stroke}}"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"></path>
+                  </svg></sc-if>
+                <span style="flex: 1">{{n.label}}</span>
+                <sc-if value="{{n.hasBadge}}" hint-placeholder-val="{{ false }}"><span
+                    style="min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; background: #FF6B4A; color: #16141F; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box">{{n.badge}}</span></sc-if>
+              </button>
+            </sc-for>
+          </nav>
+          <button
+            style="margin-top: 20px; width: 100%; height: 52px; border: 0; border-radius: 999px; background: #5B3DF5; color: #FFFFFF; font-size: 17px; font-weight: 700">Add
+            to library</button>
+          <button onClick="{{goProfile}}"
+            style="margin-top: 28px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 0; border-radius: 999px; background: transparent; color: #16141F; text-align: left">
+            <span
+              style="width: 40px; height: 40px; border-radius: 999px; background: #FFB8A6; display: flex; align-items: center; justify-content: center; font-weight: 700">B</span>
+            <span><span style="display: block; font-weight: 700; font-size: 15px">Ben</span><span
+                style="font-size: 14px; color: #615C73">{{arcCount}} arcs</span></span>
+          </button>
+        </aside>
+
+        <main
+          style="flex: 1 1 560px; max-width: 640px; min-width: 0; min-height: 1000px; border-left: 1px solid #E6E3EE; border-right: 1px solid #E6E3EE; background: #FFFFFF">
+
+          <sc-if value="{{isHome}}" hint-placeholder-val="{{ true }}">
+            <div style="border-bottom: 1px solid #E6E3EE">
+              <h1
+                style="margin: 0; padding: 16px 20px 4px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 800">
+                Releases</h1>
+              <div role="tablist" style="display: flex">
+                <sc-for list="{{scopes}}" as="c" hint-placeholder-count="2">
+                  <button role="tab" aria-selected="{{c.on}}" onClick="{{c.pick}}"
+                    style="flex: 1; height: 52px; border: 0; background: transparent; color: {{c.fg}}; font-size: 16px; font-weight: {{c.weight}}; position: relative">
+                    <span
+                      style="display: inline-block; height: 52px; line-height: 52px; border-bottom: 4px solid {{c.line}}; box-sizing: border-box">{{c.label}}</span>
+                  </button>
+                </sc-for>
+              </div>
+            </div>
+            <div style="display: flex; gap: 8px; padding: 12px 20px; border-bottom: 1px solid #E6E3EE">
+              <sc-for list="{{whens}}" as="w" hint-placeholder-count="3">
+                <button onClick="{{w.pick}}" aria-pressed="{{w.on}}"
+                  style="height: 36px; min-width: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid {{w.border}}; background: {{w.bg}}; color: {{w.fg}}; font-size: 14px; font-weight: 600">{{w.label}}</button>
+              </sc-for>
+            </div>
+            <sc-for list="{{posts}}" as="p" hint-placeholder-count="5">
+              <article style="display: flex; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #E6E3EE">
+                <div
+                  style="width: 48px; height: 48px; flex-shrink: 0; border-radius: 999px; background: {{p.color}}; color: {{p.fg}}; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px">
+                  {{p.initials}}</div>
+                <div style="flex: 1; min-width: 0">
+                  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 15px">
+                    <strong>{{p.series}}</strong><span style="color: #615C73">{{p.kind}}</span><span
+                      style="color: #615C73">{{p.time}}</span>
+                    <sc-if value="{{p.unread}}" hint-placeholder-val="{{ false }}"><span aria-label="Unread"
+                        style="width: 9px; height: 9px; border-radius: 999px; background: #FF6B4A"></span></sc-if>
+                  </div>
+                  <div style="margin-top: 4px; font-size: 17px; font-weight: 700; line-height: 1.3">{{p.title}}</div>
+                  <p style="margin: 4px 0 0; font-size: 15px; line-height: 1.5">{{p.text}}</p>
+                  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px">
+                    <span
+                      style="padding: 3px 10px; border-radius: 999px; background: {{p.whenBg}}; color: {{p.whenFg}}; font-size: 13px; font-weight: 700">{{p.whenLabel}}</span>
+                    <button onClick="{{p.act}}"
+                      style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #CFCADC; background: #FFFFFF; color: #16141F; font-size: 14px; font-weight: 600">{{p.actLabel}}</button>
+                  </div>
+                </div>
+              </article>
+            </sc-for>
+            <sc-if value="{{noPosts}}" hint-placeholder-val="{{ false }}">
+              <p style="padding: 28px 20px; margin: 0; font-size: 15px; color: #615C73">Nothing here yet. Try Everything
+                or All.</p>
+            </sc-if>
+            <p style="margin: 0; padding: 16px 20px; font-size: 13px; color: #615C73">Sample posts. The real feed checks
+              AniList for new seasons, airing dates and volumes.</p>
+          </sc-if>
+
+          <sc-if value="{{isLibrary}}" hint-placeholder-val="{{ false }}">
+            <div style="border-bottom: 1px solid #E6E3EE">
+              <h1
+                style="margin: 0; padding: 16px 20px 4px; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 800">
+                Library</h1>
+              <div role="tablist" style="display: flex">
+                <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+                  <button role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}"
+                    style="flex: 1; height: 52px; border: 0; background: transparent; color: {{t.fg}}; font-size: 15px; font-weight: {{t.weight}}">
+                    <span
+                      style="display: inline-block; height: 52px; line-height: 52px; border-bottom: 4px solid {{t.line}}; box-sizing: border-box">{{t.label}}
+                      <span style="font-weight: 400">{{t.count}}</span></span>
+                  </button>
+                </sc-for>
+              </div>
+            </div>
+            <div
+              style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 20px; border-bottom: 1px solid #E6E3EE">
+              <label
+                style="flex: 1 1 220px; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 999px; background: #F1EFF7">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#615C73" stroke-width="2.2"
+                  stroke-linecap="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <path d="M20 20l-3.5-3.5"></path>
+                </svg>
+                <span style="position: absolute; width: 1px; height: 1px; overflow: hidden">Search your library</span>
+                <input type="text" value="{{q}}" onChange="{{onQ}}" placeholder="Search your library"
+                  style="flex: 1; border: 0; background: transparent; font-size: 15px; color: #16141F; outline: none; font-family: inherit">
+              </label>
+              <div role="group" aria-label="Sort" style="display: flex; flex-wrap: wrap; gap: 6px">
+                <sc-for list="{{sorts}}" as="o" hint-placeholder-count="4">
+                  <button onClick="{{o.pick}}" aria-pressed="{{o.on}}"
+                    style="height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font-size: 13px; font-weight: 600">{{o.label}}</button>
+                </sc-for>
+              </div>
+            </div>
+            <sc-for list="{{rows}}" as="s" hint-placeholder-count="8">
+              <button onClick="{{s.open}}" aria-label="{{s.aria}}"
+                style="width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 20px; border: 0; border-bottom: 1px solid #E6E3EE; background: #FFFFFF; color: #16141F; text-align: left">
+                <span aria-hidden="true"
+                  style="width: 46px; height: 68px; flex-shrink: 0; border-radius: 6px; background: {{s.bg}}; color: {{s.fg}}; display: flex; align-items: flex-end; padding: 5px; box-sizing: border-box; font-size: 12px; font-weight: 700; box-shadow: inset 0 0 0 1px rgba(22,20,31,0.12)">{{s.initials}}</span>
+                <span style="position: relative; width: 56px; height: 56px; flex-shrink: 0">
+                  <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+                    <circle cx="28" cy="28" r="24" fill="none" stroke="#ECE9F5" stroke-width="6"></circle>
+                    <circle cx="28" cy="28" r="24" fill="none" stroke="{{s.ring}}" stroke-width="6"
+                      stroke-linecap="round" stroke-dasharray="{{s.dash}}" transform="rotate(-90 28 28)"></circle>
+                  </svg>
+                  <span
+                    style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 16px">{{s.avg}}</span>
+                </span>
+                <span style="flex: 1; min-width: 0">
+                  <span style="display: flex; align-items: center; gap: 8px"><span
+                      style="font-size: 17px; font-weight: 700">{{s.name}}</span>
+                    <sc-if value="{{s.hasNew}}" hint-placeholder-val="{{ false }}"><span
+                        style="padding: 2px 8px; border-radius: 999px; background: #FF6B4A; color: #16141F; font-size: 12px; font-weight: 700">New</span></sc-if></span>
+                  <span style="display: block; margin-top: 3px; font-size: 14px; color: #615C73">{{s.kinds}}</span>
+                  <span style="display: block; margin-top: 2px; font-size: 14px; color: #615C73">{{s.rated}}</span>
+                </span>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9A95AA" stroke-width="2"
+                  stroke-linecap="round" aria-hidden="true">
+                  <path d="M9 6l6 6-6 6"></path>
+                </svg>
+              </button>
+            </sc-for>
+            <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+              <div style="padding: 32px 20px; text-align: center">
+                <p style="margin: 0 0 12px; font-size: 16px">No series in your library match “{{q}}”.</p>
+                <button onClick="{{clearQ}}"
+                  style="height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: #5B3DF5; color: #FFFFFF; font-weight: 700">Clear
+                  search</button>
+              </div>
+            </sc-if>
+            <p style="margin: 0; padding: 14px 20px; font-size: 13px; color: #615C73">The ring fills with your average
+              score out of 10. {{sortNote}}</p>
+          </sc-if>
+
+          <sc-if value="{{isSeries}}" hint-placeholder-val="{{ false }}">
+            <div
+              style="display: flex; align-items: center; gap: 16px; padding: 8px 12px; border-bottom: 1px solid #E6E3EE">
+              <button onClick="{{goLibrary}}" aria-label="Back to library"
+                style="width: 44px; height: 44px; border-radius: 999px; border: 0; background: transparent; color: #16141F; display: flex; align-items: center; justify-content: center">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 12H5M11 6l-6 6 6 6"></path>
+                </svg>
+              </button>
+              <div>
+                <div style="font-weight: 700; font-size: 18px">{{sel.name}}</div>
+                <div style="font-size: 13px; color: #615C73">{{sel.countText}}</div>
+              </div>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 20px; padding: 20px; border-bottom: 1px solid #E6E3EE">
+              <div data-picture-slot
+                style="width: 132px; aspect-ratio: 2 / 3; border-radius: 12px; background: #F1EFF7; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #615C73">
+                Poster</div>
+              <div style="flex: 1 1 260px; min-width: 0">
+                <h1
+                  style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 34px; line-height: 1.05">
+                  {{sel.name}}</h1>
+                <p style="margin: 6px 0 0; font-size: 15px; color: #615C73">{{sel.kinds}}</p>
+                <div style="display: flex; align-items: center; gap: 14px; margin-top: 16px">
+                  <span style="position: relative; width: 88px; height: 88px">
+                    <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
+                      <circle cx="44" cy="44" r="38" fill="none" stroke="#ECE9F5" stroke-width="9"></circle>
+                      <circle cx="44" cy="44" r="38" fill="none" stroke="#5B3DF5" stroke-width="9"
+                        stroke-linecap="round" stroke-dasharray="{{sel.dash}}" transform="rotate(-90 44 44)"></circle>
+                    </svg>
+                    <span
+                      style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 26px">{{sel.avg}}</span>
+                  </span>
+                  <span style="font-size: 15px; line-height: 1.45">Average of {{sel.ratedText}}.<br>Unrated entries
+                    don't count.</span>
+                </div>
+              </div>
+            </div>
+            <sc-if value="{{sel.hasAlert}}" hint-placeholder-val="{{ false }}">
+              <div
+                style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 16px 20px 0; padding: 14px 16px; border-radius: 14px; background: #FFEDE8">
+                <div style="flex: 1 1 220px">
+                  <div style="font-weight: 700; font-size: 16px">{{sel.alertTitle}}</div>
+                  <div style="font-size: 14px; margin-top: 2px">{{sel.alertText}}</div>
+                </div>
+                <button onClick="{{goHome}}"
+                  style="height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: #16141F; color: #FFFFFF; font-weight: 700; font-size: 14px">See
+                  in Releases</button>
+              </div>
+            </sc-if>
+            <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+              <div style="padding: 18px 20px 4px">
+                <h2 style="display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 700">
+                  <span
+                    style="width: 10px; height: 10px; border-radius: 999px; background: {{g.color}}"></span>{{g.label}}
+                </h2>
+                <sc-for list="{{g.items}}" as="e" hint-placeholder-count="2">
+                  <div style="padding: 14px 0; border-bottom: 1px solid #E6E3EE">
+                    <div style="display: flex; gap: 14px; align-items: flex-start">
+                      <div aria-hidden="true"
+                        style="width: 52px; height: 78px; flex-shrink: 0; border-radius: 6px; background: {{e.posterBg}}; color: {{e.posterFg}}; display: flex; flex-direction: column; justify-content: space-between; padding: 6px; box-sizing: border-box; box-shadow: inset 0 0 0 1px rgba(22,20,31,0.12)">
+                        <span style="font-size: 10px; font-weight: 700; opacity: 0.85">{{e.posterTop}}</span><span
+                          style="font-size: 13px; font-weight: 800">{{e.posterLabel}}</span></div>
+                      <div style="flex: 1; min-width: 0">
+                        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px">
+                          <div style="flex: 1 1 140px; min-width: 0">
+                            <div style="font-size: 16px; font-weight: 600">{{e.title}}</div>
+                            <div style="font-size: 13px; color: {{e.statusColor}}; margin-top: 2px">{{e.status}}</div>
+                          </div>
+                          <div role="group" aria-label="{{e.aria}}" style="display: flex">
+                            <sc-for list="{{e.dots}}" as="d" hint-placeholder-count="10">
+                              <button onClick="{{d.pick}}" aria-label="{{d.label}}"
+                                style="width: 28px; height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: center"><span
+                                  style="width: 20px; height: 20px; border-radius: 999px; border: 2px solid {{d.border}}; background: {{d.bg}}; box-sizing: border-box"></span></button>
+                            </sc-for>
+                          </div>
+                          <div
+                            style="width: 40px; text-align: right; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 18px; color: {{e.ratingColor}}">
+                            {{e.ratingText}}</div>
+                        </div>
+                        <sc-if value="{{e.hasProgress}}" hint-placeholder-val="{{ false }}">
+                          <div
+                            style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px">
+                            <span style="font-size: 14px; color: #615C73">Read up to</span>
+                            <button onClick="{{e.dec}}" aria-label="{{e.decLabel}}"
+                              style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #CFCADC; background: #FFFFFF; color: #16141F; font-size: 18px">−</button>
+                            <span
+                              style="min-width: 110px; text-align: center; font-weight: 700; font-size: 15px">{{e.unit}}
+                              {{e.progress}}</span>
+                            <button onClick="{{e.inc}}" aria-label="{{e.incLabel}}"
+                              style="width: 44px; height: 44px; border-radius: 999px; border: 1px solid #CFCADC; background: #FFFFFF; color: #16141F; font-size: 18px">+</button>
+                            <span style="font-size: 14px; color: #615C73">of {{e.latest}} out</span>
+                            <sc-if value="{{e.isBehind}}" hint-placeholder-val="{{ false }}"><span
+                                style="padding: 3px 10px; border-radius: 999px; background: #FF6B4A; font-size: 13px; font-weight: 700">{{e.behindText}}</span></sc-if>
+                          </div>
+                        </sc-if>
+                        <label style="display: block; margin-top: 10px">
+                          <span
+                            style="position: absolute; width: 1px; height: 1px; overflow: hidden">{{e.noteLabel}}</span>
+                          <textarea rows="2" value="{{e.note}}" onChange="{{e.onNote}}"
+                            placeholder="{{e.notePlaceholder}}"
+                            style="width: 100%; box-sizing: border-box; padding: 10px 14px; border: 1px solid #E6E3EE; border-radius: 14px; background: #F8F7FC; color: #16141F; font-size: 14px; line-height: 1.5; font-family: inherit; resize: vertical"></textarea>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-for>
+            <div style="padding: 18px 20px 28px"><button
+                style="height: 44px; padding: 0 18px; border-radius: 999px; border: 1px dashed #9A95AA; background: transparent; color: #16141F; font-weight: 700; font-size: 15px">Add
+                a season, volume or film</button></div>
+          </sc-if>
+
+          <sc-if value="{{isProfile}}" hint-placeholder-val="{{ false }}">
+            <div style="position: relative; height: 170px; background: #5B3DF5; overflow: hidden">
+              <svg width="640" height="170" viewBox="0 0 640 170" aria-hidden="true"
+                style="position: absolute; inset: 0; width: 100%; height: 100%">
+                <path d="M-20 190 A200 200 0 0 1 380 190" fill="none" stroke="#7D65FF" stroke-width="34"></path>
+                <path d="M300 190 A160 160 0 0 1 620 190" fill="none" stroke="#FF6B4A" stroke-width="22"></path>
+                <path d="M520 190 A90 90 0 0 1 700 190" fill="none" stroke="#FFB8A6" stroke-width="16"></path>
+              </svg>
+            </div>
+            <div style="padding: 0 20px 20px; border-bottom: 1px solid #E6E3EE">
+              <div
+                style="width: 120px; height: 120px; margin-top: -60px; position: relative; border-radius: 999px; border: 4px solid #FFFFFF; background: #FFB8A6; display: flex; align-items: center; justify-content: center; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 48px">
+                B</div>
+              <h1
+                style="margin: 12px 0 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 28px">
+                Ben</h1>
+              <p style="margin: 4px 0 0; font-size: 15px; color: #615C73">Anime, manga and the occasional film.</p>
+              <div style="display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 14px; font-size: 15px">
+                <sc-for list="{{prof.stats}}" as="k" hint-placeholder-count="5"><span><strong>{{k.value}}</strong> <span
+                      style="color: #615C73">{{k.label}}</span></span></sc-for>
+              </div>
+            </div>
+            <section aria-label="How you rate" style="padding: 20px; border-bottom: 1px solid #E6E3EE">
+              <h2 style="margin: 0; font-size: 18px">How you rate</h2>
+              <p style="margin: 4px 0 16px; font-size: 14px; color: #615C73">Entries at each score, out of
+                {{prof.rated}} rated. Your average is {{prof.avg}}.</p>
+              <div style="display: flex; align-items: flex-end; gap: 8px; height: 170px">
+                <sc-for list="{{prof.dist}}" as="d" hint-placeholder-count="10">
+                  <div
+                    style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%">
+                    <span style="font-size: 13px; font-weight: 700; margin-bottom: 4px">{{d.countText}}</span>
+                    <div style="width: 100%; height: {{d.h}}; border-radius: 8px 8px 2px 2px; background: {{d.bg}}">
+                    </div>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="display: flex; gap: 8px; margin-top: 6px; border-top: 1px solid #CFCADC; padding-top: 6px">
+                <sc-for list="{{prof.dist}}" as="d" hint-placeholder-count="10"><span
+                    style="flex: 1; text-align: center; font-size: 13px; color: #615C73">{{d.score}}</span></sc-for>
+              </div>
+            </section>
+            <section aria-label="What you log" style="padding: 20px; border-bottom: 1px solid #E6E3EE">
+              <h2 style="margin: 0; font-size: 18px">What you log</h2>
+              <p style="margin: 4px 0 14px; font-size: 14px; color: #615C73">{{prof.entries}} entries across
+                {{prof.series}} series, {{prof.chapters}} manga chapters read.</p>
+              <div style="display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px">
+                <sc-for list="{{prof.types}}" as="ty" hint-placeholder-count="5">
+                  <div style="width: {{ty.pct}}; background: {{ty.color}}"></div>
+                </sc-for>
+              </div>
+              <div
+                style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; margin-top: 14px">
+                <sc-for list="{{prof.types}}" as="ty" hint-placeholder-count="5">
+                  <div style="display: flex; align-items: center; gap: 8px; font-size: 14px"><span
+                      style="width: 10px; height: 10px; border-radius: 999px; background: {{ty.color}}"></span><span
+                      style="flex: 1">{{ty.label}}</span><strong>{{ty.count}}</strong></div>
+                </sc-for>
+              </div>
+            </section>
+            <section aria-label="Top three" style="padding: 20px">
+              <h2 style="margin: 0 0 6px; font-size: 18px">Your top three</h2>
+              <sc-for list="{{prof.top}}" as="t" hint-placeholder-count="3">
+                <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0">
+                  <span style="width: 40px; height: 40px; border-radius: 999px; background: {{t.bg}}"></span>
+                  <span style="flex: 1; font-weight: 700; font-size: 16px">{{t.name}}</span>
+                  <span
+                    style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 20px">{{t.avg}}</span>
+                </div>
+              </sc-for>
+            </section>
+          </sc-if>
+        </main>
+
+        <aside aria-label="At a glance" style="flex: 0 1 340px; padding: 14px 20px; box-sizing: border-box">
+          <label
+            style="display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 16px; border-radius: 999px; background: #F1EFF7">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#615C73" stroke-width="2.2"
+              stroke-linecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="M20 20l-3.5-3.5"></path>
+            </svg>
+            <span style="position: absolute; width: 1px; height: 1px; overflow: hidden">Search all titles</span>
+            <input type="text" placeholder="Search anime, manga, films"
+              style="flex: 1; border: 0; background: transparent; font-size: 15px; color: #16141F; outline: none; font-family: inherit">
+          </label>
+          <section
+            style="margin-top: 16px; border: 1px solid #E6E3EE; border-radius: 18px; background: #FFFFFF; overflow: hidden">
+            <h2
+              style="margin: 0; padding: 14px 16px 8px; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 20px">
+              Waiting for you</h2>
+            <sc-for list="{{waiting}}" as="w" hint-placeholder-count="2">
+              <button onClick="{{w.open}}"
+                style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border: 0; background: transparent; color: #16141F; text-align: left">
+                <span style="flex: 1"><span
+                    style="display: block; font-weight: 700; font-size: 15px">{{w.series}}</span><span
+                    style="font-size: 14px; color: #615C73">{{w.what}}</span></span>
+                <span
+                  style="padding: 3px 10px; border-radius: 999px; background: #FF6B4A; font-size: 13px; font-weight: 700">{{w.count}}</span>
+              </button>
+            </sc-for>
+          </section>
+          <section
+            style="margin-top: 16px; border: 1px solid #E6E3EE; border-radius: 18px; background: #FFFFFF; overflow: hidden">
+            <h2
+              style="margin: 0; padding: 14px 16px 8px; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 20px">
+              Coming up</h2>
+            <sc-for list="{{coming}}" as="c" hint-placeholder-count="3">
+              <div style="padding: 10px 16px 12px">
+                <div style="font-size: 13px; color: #615C73">{{c.series}}</div>
+                <div style="font-weight: 700; font-size: 15px; margin-top: 2px">{{c.title}}</div>
+              </div>
+            </sc-for>
+          </section>
+        </aside>
+
+      </div>
+    </div>
+  </x-dc>
+  <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { view: 'home', tab: 'all', sel: 'mt', ratings: {}, q: '', sort: 'rating',
+      notes: { mt1: 'Rewatch the Roxy arc before season 3.' }, progress: {}, scope: 'shelf', when: 'all', seen: {} };
+  }
+  data() {
+    return [
+      { id: 'mt', name: 'Mushoku Tensei', cat: 'anime', bg: '#3E6FD8', fg: '#FFFFFF', entries: [
+        { id: 'mt1', type: 'anime', title: 'Season 1', status: 'Completed', r: 9 },
+        { id: 'mt2', type: 'anime', title: 'Season 2', status: 'Completed', r: 8 },
+        { id: 'mt3', type: 'manga', title: 'Manga', status: 'Plan to read', r: null, unit: 'Chapter', p: 0, latest: 104 },
+        { id: 'mt4', type: 'novel', title: 'Light novel', status: 'Completed', r: 9, unit: 'Volume', p: 26, latest: 26 } ] },
+      { id: 'fr', name: 'Frieren', cat: 'anime', bg: '#2E8C7E', fg: '#FFFFFF', entries: [
+        { id: 'fr1', type: 'anime', title: 'Season 1', status: 'Completed', r: 10 },
+        { id: 'fr2', type: 'manga', title: 'Manga', status: 'Reading', r: 9, unit: 'Chapter', p: 136, latest: 141 } ] },
+      { id: 'op', name: 'One Piece', cat: 'anime', bg: '#FF8A5B', fg: '#16141F', entries: [
+        { id: 'op1', type: 'anime', title: 'Anime series', status: 'Watching', r: 9 },
+        { id: 'op2', type: 'manga', title: 'Manga', status: 'Reading', r: 10, unit: 'Chapter', p: 1150, latest: 1154 },
+        { id: 'op3', type: 'tv', title: 'Live action (Netflix)', status: 'Completed', r: 8 } ] },
+      { id: 'rz', name: 'Re:Zero', cat: 'anime', bg: '#8A6BD8', fg: '#FFFFFF', entries: [
+        { id: 'rz1', type: 'anime', title: 'Season 1', status: 'Completed', r: 8 },
+        { id: 'rz2', type: 'anime', title: 'Season 2', status: 'Completed', r: 9 },
+        { id: 'rz3', type: 'novel', title: 'Light novel', status: 'Dropped', r: null, unit: 'Volume', p: 9, latest: 40 } ] },
+      { id: 'sf', name: 'Spy x Family', cat: 'anime', bg: '#F28BB5', fg: '#16141F', entries: [
+        { id: 'sf1', type: 'anime', title: 'Season 1', status: 'Completed', r: 8 },
+        { id: 'sf2', type: 'anime', title: 'Season 2', status: 'Completed', r: 7 } ] },
+      { id: 'du', name: 'Dune', cat: 'western', bg: '#E2B04A', fg: '#16141F', entries: [
+        { id: 'du1', type: 'book', title: 'Novel', status: 'Completed', r: 8 },
+        { id: 'du2', type: 'movie', title: 'Part One (2021)', status: 'Completed', r: 9 },
+        { id: 'du3', type: 'movie', title: 'Part Two (2024)', status: 'Completed', r: 9 } ] },
+      { id: 'hp', name: 'Harry Potter', cat: 'western', bg: '#B5474F', fg: '#FFFFFF', entries: [
+        { id: 'hp1', type: 'book', title: 'Books 1 to 7', status: 'Completed', r: 9 },
+        { id: 'hp2', type: 'movie', title: 'Films 1 to 8', status: 'Completed', r: 8 } ] },
+      { id: 'lr', name: 'The Lord of the Rings', cat: 'western', bg: '#4F9A5E', fg: '#FFFFFF', entries: [
+        { id: 'lr1', type: 'book', title: 'Books', status: 'Reading', r: null, unit: 'Book', p: 2, latest: 3 },
+        { id: 'lr2', type: 'movie', title: 'Film trilogy', status: 'Completed', r: 10 } ] }
+    ];
+  }
+  postsData() {
+    return [
+      { id: 'p1', series: 'mt', title: 'Season 3 announced', text: 'A third season of the anime is in production. No release date yet.', when: 'soon', kind: 'Announcement', time: '2h' },
+      { id: 'p2', series: 'fr', title: 'Chapter 141 is out', text: '', entry: 'fr2', when: 'out', kind: 'New chapter', time: '5h' },
+      { id: 'p3', title: 'New anime announced', name: 'Starfall Academy', color: '#ECE9F5', text: 'An original anime series from a new studio. Not in your library yet.', when: 'soon', kind: 'Announcement', time: '3h' },
+      { id: 'p4', series: 'op', title: 'Next episode airs Sunday', text: 'The anime is back from its break this weekend.', when: 'soon', kind: 'Airing', time: '1d' },
+      { id: 'p5', title: 'Light novel volume 4 is out', name: 'Night Train to Kyoto', color: '#ECE9F5', text: 'The English edition is available now.', when: 'out', kind: 'New volume', time: '1d' },
+      { id: 'p6', series: 'op', title: 'Chapter 1154 is out', text: '', entry: 'op2', when: 'out', kind: 'New chapter', time: '2d' },
+      { id: 'p7', series: 'rz', title: 'New light novel volume announced', text: 'You stopped the light novel at volume 9, so it may be time to pick it back up.', when: 'soon', kind: 'Announcement', time: '3d' }
+    ];
+  }
+  renderVals() {
+    const types = {
+      anime: { label: 'Anime', color: '#5B3DF5' }, manga: { label: 'Manga', color: '#FF6B4A' },
+      novel: { label: 'Light novel', color: '#E2B04A' }, tv: { label: 'TV series', color: '#2E8C7E' },
+      movie: { label: 'Films', color: '#3E6FD8' }, book: { label: 'Books', color: '#B5474F' } };
+    const statusColor = { 'Completed': '#1E7A4C', 'Watching': '#4A30D6', 'Reading': '#4A30D6', 'Dropped': '#B23A3A', 'Plan to read': '#615C73' };
+    const st = this.state;
+    const C = 2 * Math.PI * 24, C2 = 2 * Math.PI * 38;
+    const rate = (e) => (e.id in st.ratings ? st.ratings[e.id] : e.r);
+    const prog = (e) => (e.id in st.progress ? st.progress[e.id] : e.p);
+    const behind = (e) => (e.unit && (e.type === 'manga' || e.type === 'novel') && e.status === 'Reading' ? Math.max(0, e.latest - prog(e)) : 0);
+    const rawPosts = this.postsData();
+    const all = this.data().map((f, idx) => {
+      const rated = f.entries.map(rate).filter((x) => x != null);
+      const avgNum = rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : null;
+      const kinds = [];
+      f.entries.forEach((e) => { const l = types[e.type].label; if (kinds.indexOf(l) < 0) kinds.push(l); });
+      return Object.assign({}, f, { added: 100 - idx, rated: rated.length, avgNum: avgNum, avg: avgNum == null ? '–' : avgNum.toFixed(1),
+        kinds: kinds.join(', '), gap: f.entries.reduce((a, e) => a + behind(e), 0),
+        news: rawPosts.filter((p) => p.series === f.id && !st.seen[p.id]) });
+    });
+    const byId = {}; all.forEach((f) => { byId[f.id] = f; });
+    const initialsOf = (name) => name.split(/[\s:]+/).filter((w) => w && ['the', 'of', 'x', 'to'].indexOf(w.toLowerCase()) < 0).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+    const go = (view, extra) => this.setState(Object.assign({ view: view }, extra || {}));
+    const unread = rawPosts.filter((p) => p.series && !st.seen[p.id]).length;
+    const icons = { home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
+      library: 'M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 2 15.5-3.5 1z', profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5' };
+    const activeNav = st.view === 'series' ? 'library' : st.view;
+    const nav = [['home', 'Releases'], ['library', 'Library'], ['profile', 'Profile']].map(([id, label]) => {
+      const on = activeNav === id;
+      return { label: label, isHome: id === 'home', isLib: id === 'library', isProf: id === 'profile', current: on ? 'page' : 'false', bg: on ? '#EEEAFF' : 'transparent',
+        weight: on ? 800 : 500, stroke: on ? 2.6 : 2, hasBadge: id === 'home' && unread > 0, badge: unread, pick: () => go(id) };
+    });
+    const topTab = (on) => ({ fg: on ? '#16141F' : '#615C73', weight: on ? 700 : 500, line: on ? '#5B3DF5' : 'transparent', on: on ? 'true' : 'false' });
+    const pill = (on) => ({ on: on ? 'true' : 'false', bg: on ? '#16141F' : '#FFFFFF', fg: on ? '#FFFFFF' : '#16141F', border: on ? '#16141F' : '#CFCADC' });
+
+    // Releases
+    const posts = rawPosts.filter((p) => (st.scope === 'all' || p.series) && (st.when === 'all' || p.when === st.when)).map((p) => {
+      const f = p.series ? byId[p.series] : null;
+      const name = f ? f.name : p.name;
+      let text = p.text;
+      if (p.entry) {
+        const e = f.entries.find((x) => x.id === p.entry);
+        const b = behind(e);
+        text = b > 0 ? 'You are on chapter ' + prog(e) + ', so ' + b + ' chapter' + (b === 1 ? ' is' : 's are') + ' waiting.' : 'You are all caught up.';
+      }
+      return { series: name, title: p.title, text: text, kind: p.kind, time: p.time,
+        initials: name.split(/[\s:]+/).filter((w) => w && ['the', 'of', 'x', 'to'].indexOf(w.toLowerCase()) < 0).slice(0, 2).map((w) => w[0]).join('').toUpperCase(),
+        color: f ? f.bg : p.color, fg: f ? f.fg : '#16141F', unread: !!p.series && !st.seen[p.id],
+        whenLabel: p.when === 'out' ? 'Out now' : 'Upcoming', whenBg: p.when === 'out' ? '#DDF5E8' : '#EEEAFF', whenFg: p.when === 'out' ? '#145C38' : '#3A22C4',
+        actLabel: f ? 'Open in library' : 'Add to library',
+        act: () => { if (f) this.setState({ view: 'series', sel: f.id, seen: Object.assign({}, st.seen, { [p.id]: true }) }); } };
+    });
+    const scopes = [['shelf', 'From my library'], ['all', 'Everything']].map(([id, label]) => Object.assign({ label: label, pick: () => this.setState({ scope: id }) }, topTab(st.scope === id)));
+    const whens = [['all', 'All'], ['out', 'Out now'], ['soon', 'Upcoming']].map(([id, label]) => Object.assign({ label: label, pick: () => this.setState({ when: id }) }, pill(st.when === id)));
+
+    // Library
+    const inTab = (f, id) => id === 'all' || f.cat === id;
+    const cmp = {
+      rating: (a, b) => (b.avgNum || 0) - (a.avgNum || 0),
+      name: (a, b) => a.name.replace(/^The /, '').localeCompare(b.name.replace(/^The /, '')),
+      entries: (a, b) => b.entries.length - a.entries.length || (b.avgNum || 0) - (a.avgNum || 0),
+      added: (a, b) => b.added - a.added };
+    const query = st.q.trim().toLowerCase();
+    const rows = all.filter((f) => inTab(f, st.tab) && (!query || f.name.toLowerCase().indexOf(query) >= 0)).sort(cmp[st.sort]).map((f) => ({
+      name: f.name, avg: f.avg, kinds: f.kinds, rated: f.rated + ' of ' + f.entries.length + ' entries rated', bg: f.bg, fg: f.fg, initials: initialsOf(f.name),
+      ring: f.bg, dash: ((f.avgNum || 0) / 10 * C).toFixed(1) + ' ' + C.toFixed(1),
+      hasNew: f.news.length > 0 || f.gap > 0, aria: f.name + ', average ' + f.avg,
+      open: () => this.setState({ view: 'series', sel: f.id }) }));
+    const tabs = [['all', 'All'], ['anime', 'Anime & manga'], ['western', 'Films & books']].map(([id, label]) =>
+      Object.assign({ label: label, count: all.filter((f) => inTab(f, id)).length, pick: () => this.setState({ tab: id }) }, topTab(st.tab === id)));
+    const sortDefs = [['rating', 'Top rated', 'Top rated first.'], ['name', 'A to Z', 'Sorted by title.'], ['entries', 'Most entries', 'Most entries first.'], ['added', 'Recent', 'Newest first.']];
+    const sorts = sortDefs.map(([id, label]) => Object.assign({ label: label, pick: () => this.setState({ sort: id }) }, pill(st.sort === id)));
+
+    // Series
+    const sel = byId[st.sel] || all[0];
+    const groups = ['anime', 'tv', 'movie', 'manga', 'novel', 'book'].map((t) => ({ label: types[t].label, color: types[t].color,
+      items: sel.entries.filter((e) => e.type === t).map((e) => {
+        const r = rate(e), p = prog(e), b = behind(e);
+        const setR = (v) => this.setState({ ratings: Object.assign({}, st.ratings, { [e.id]: v }) });
+        const setP = (v) => this.setState({ progress: Object.assign({}, st.progress, { [e.id]: Math.max(0, Math.min(e.latest, v)) }) });
+        const u = e.unit ? e.unit.toLowerCase() : '';
+        const sm = /Season (\d+)/.exec(e.title);
+        const posterLabel = e.type === 'anime' ? (sm ? 'S' + sm[1] : 'TV') : e.type === 'tv' ? 'Live' : e.type === 'movie' ? (/Part Two/.test(e.title) ? 'Part 2' : /Part One/.test(e.title) ? 'Part 1' : 'Film') : 'Vol. 1';
+        return { title: e.title, status: e.status, statusColor: statusColor[e.status] || '#615C73', aria: 'Your rating for ' + e.title,
+          posterBg: sel.bg, posterFg: sel.fg, posterTop: initialsOf(sel.name), posterLabel: posterLabel,
+          dots: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => { const on = r != null && n <= r;
+            return { bg: on ? '#5B3DF5' : '#FFFFFF', border: on ? '#5B3DF5' : '#CFCADC', label: 'Rate ' + e.title + ' ' + n + ' out of 10', pick: () => setR(r === n ? null : n) }; }),
+          ratingText: r == null ? '–' : String(r), ratingColor: r == null ? '#9A95AA' : '#16141F',
+          hasProgress: !!e.unit, unit: e.unit || '', progress: p, latest: e.latest,
+          isBehind: b > 0, behindText: b + ' new ' + u + (b === 1 ? '' : 's'),
+          inc: () => setP(p + 1), dec: () => setP(p - 1), incLabel: 'One more ' + u + ' read', decLabel: 'One ' + u + ' back',
+          note: st.notes[e.id] || '', noteLabel: 'Notes for ' + e.title, notePlaceholder: 'Add a note about ' + e.title.toLowerCase(),
+          onNote: (ev) => this.setState({ notes: Object.assign({}, st.notes, { [e.id]: ev.target.value }) }) };
+      }) })).filter((g) => g.items.length);
+    let alertTitle = '', alertText = '';
+    if (sel.news.length) { alertTitle = sel.news[0].title; alertText = 'Posted ' + sel.news[0].time + ' ago.'; }
+    else if (sel.gap > 0) { alertTitle = sel.gap + ' new chapters to read'; alertText = 'Released since you last updated your progress.'; }
+
+    // Sidebar
+    const waiting = [];
+    all.forEach((f) => f.entries.forEach((e) => { const b = behind(e); if (b > 0) waiting.push({ series: f.name, what: e.title + ', ' + e.unit.toLowerCase() + ' ' + prog(e) + ' of ' + e.latest,
+      count: b + ' new', open: () => this.setState({ view: 'series', sel: f.id }) }); }));
+    const coming = rawPosts.filter((p) => p.series && p.when === 'soon').map((p) => ({ series: byId[p.series].name, title: p.title }));
+
+    // Profile
+    const entries = []; all.forEach((f) => f.entries.forEach((e) => entries.push(e)));
+    const ratedAll = entries.map(rate).filter((x) => x != null);
+    const counts = {}; ratedAll.forEach((r) => { counts[r] = (counts[r] || 0) + 1; });
+    const maxC = Math.max(1, ...Object.values(counts));
+    const typeRows = ['anime', 'manga', 'novel', 'tv', 'movie', 'book'].map((t) => ({ t: t, count: entries.filter((e) => e.type === t).length })).filter((x) => x.count)
+      .map((x) => ({ label: types[x.t].label, color: types[x.t].color, count: x.count, pct: (x.count / entries.length * 100).toFixed(2) + '%' }));
+    const completed = entries.filter((e) => e.status === 'Completed').length;
+
+    return {
+      nav: nav, arcCount: all.length, isHome: st.view === 'home', isLibrary: st.view === 'library', isSeries: st.view === 'series', isProfile: st.view === 'profile',
+      goProfile: () => go('profile'), goLibrary: () => go('library'), goHome: () => go('home', { scope: 'shelf', when: 'all' }),
+      posts: posts, noPosts: posts.length === 0, scopes: scopes, whens: whens,
+      q: st.q, onQ: (ev) => this.setState({ q: ev.target.value }), clearQ: () => this.setState({ q: '' }),
+      rows: rows, empty: rows.length === 0, tabs: tabs, sorts: sorts, sortNote: sortDefs.find((d) => d[0] === st.sort)[2],
+      groups: groups,
+      sel: { name: sel.name, kinds: sel.kinds, avg: sel.avg, countText: sel.entries.length + ' entries',
+        dash: ((sel.avgNum || 0) / 10 * C2).toFixed(1) + ' ' + C2.toFixed(1), ratedText: sel.rated + ' rated of ' + sel.entries.length + ' entries',
+        hasAlert: !!alertTitle, alertTitle: alertTitle, alertText: alertText },
+      waiting: waiting, coming: coming,
+      prof: { rated: ratedAll.length, avg: ratedAll.length ? (ratedAll.reduce((a, b) => a + b, 0) / ratedAll.length).toFixed(1) : '–',
+        entries: entries.length, series: all.length, types: typeRows,
+        chapters: entries.filter((e) => e.unit === 'Chapter').reduce((a, e) => a + prog(e), 0),
+        dist: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => ({ score: n, countText: counts[n] ? String(counts[n]) : '',
+          h: Math.max(counts[n] ? 8 : 0, Math.round(((counts[n] || 0) / maxC) * 130)) + 'px', bg: n >= 9 ? '#FF6B4A' : '#5B3DF5' })),
+        top: all.slice().sort(cmp.rating).slice(0, 3).map((f) => ({ name: f.name, avg: f.avg, bg: f.bg })),
+        stats: [ { value: all.length, label: 'series' }, { value: entries.length, label: 'logged' }, { value: completed, label: 'finished' } ] }
+    };
+  }
+}
+</script>
+</body>
+
+</html>

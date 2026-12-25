@@ -1,0 +1,79 @@
+from flask_login import UserMixin
+from flask_sqlalchemy import SQLAlchemy
+
+# pre_ping: Neon drops idle connections, so check each one before using it.
+db = SQLAlchemy(engine_options={"pool_pre_ping": True})
+
+
+def timestamp(**kwargs):
+    return db.Column(db.DateTime(timezone=True), **kwargs)
+
+
+def created():
+    return timestamp(nullable=False, server_default=db.func.now())
+
+
+class User(UserMixin, db.Model):
+    __tablename__ = "users"
+    id = db.Column(db.Integer, primary_key=True)
+    email = db.Column(db.Text, nullable=False, unique=True)  # always stored lowercase
+    password_hash = db.Column(db.Text, nullable=False)
+    display_name = db.Column(db.Text, nullable=False)
+    bio = db.Column(db.Text)
+    created_at = created()
+
+    @property
+    def arc_count(self):
+        return Collection.query.filter_by(user_id=self.id, deleted_at=None).count()
+
+
+class Collection(db.Model):
+    __tablename__ = "collections"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.ForeignKey("users.id"), nullable=False, index=True)
+    name = db.Column(db.Text, nullable=False)
+    category = db.Column(db.Text, nullable=False)  # anime / western
+    cover_url = db.Column(db.Text)
+    cover_color = db.Column(db.Text)
+    created_at = created()
+    deleted_at = timestamp()
+
+
+class Entry(db.Model):
+    __tablename__ = "entries"
+    __table_args__ = (db.CheckConstraint("rating BETWEEN 1 AND 10", name="rating_1_to_10"),)
+    id = db.Column(db.Integer, primary_key=True)
+    collection_id = db.Column(db.ForeignKey("collections.id"), nullable=False, index=True)
+    source = db.Column(db.Text, nullable=False)  # anilist / tmdb / books
+    external_id = db.Column(db.Text, nullable=False)
+    type = db.Column(db.Text, nullable=False)  # anime / manga / novel / movie / tv / book
+    title = db.Column(db.Text, nullable=False)
+    season = db.Column(db.Integer)
+    cover_url = db.Column(db.Text)
+    status = db.Column(db.Text, nullable=False)
+    rating = db.Column(db.Integer)
+    progress = db.Column(db.Integer, nullable=False, server_default="0")
+    progress_unit = db.Column(db.Text)  # chapter / volume / book
+    latest_released = db.Column(db.Integer)
+    note = db.Column(db.Text)
+    deleted_at = timestamp()
+
+
+class FeedPost(db.Model):
+    __tablename__ = "feed_posts"
+    id = db.Column(db.Integer, primary_key=True)
+    source = db.Column(db.Text, nullable=False)
+    external_id = db.Column(db.Text, nullable=False)
+    kind = db.Column(db.Text, nullable=False)  # announcement / airing / new chapter / new volume
+    title = db.Column(db.Text, nullable=False)
+    body = db.Column(db.Text)
+    release_date = db.Column(db.Date)
+    when = db.Column(db.Text, nullable=False)  # out / upcoming
+    created_at = created()
+
+
+class PostRead(db.Model):
+    __tablename__ = "post_reads"
+    user_id = db.Column(db.ForeignKey("users.id"), primary_key=True)
+    post_id = db.Column(db.ForeignKey("feed_posts.id"), primary_key=True)
+    read_at = timestamp(nullable=False, server_default=db.func.now())

@@ -1,0 +1,133 @@
+# Arc requirements
+
+Dec 25, 2026 · @Ben
+
+Arc is a web app for tracking anime, manga, light novels, films and books, grouped by series, with your own ratings, reading progress, notes and a feed of new releases.
+
+## Overview
+
+- **Name:** Arc.
+- **Who it’s for:** one person tracking what they watch and read, starting with anime, manga and light novels, later films, TV and books.
+- **Core idea:** everything is grouped by series. A series such as Mushoku Tensei holds its anime seasons, manga and light novel as separate entries. Each entry is rated on its own, and the series score is the average of the rated entries.
+- **Three pages:** Releases (a feed of news), Library (your series) and Profile (your stats).
+- **Stack:** Flask, PostgreSQL, HTML/CSS/JS, deployed on Render.
+
+## Scope
+
+Build in this order. Version 1 covers anime, manga and light novels; films and books come after.
+
+| Feature | Version | Notes |
+| --- | --- | --- |
+| Sign up, log in, log out | 1 | Each person has a private library |
+| Search AniList and add a series | 1 | Pick which seasons, manga and light novel to add |
+| Series with entries (seasons, manga, light novel) | 1 | One series holds many entries |
+| Rate each entry 1 to 10 | 1 | Series score = average of rated entries only |
+| Status per entry | 1 | Watching, Reading, Completed, Plan to watch/read, Dropped |
+| Posters for each series and entry | 1 | From AniList cover images |
+| Library search, category tabs and sort | 1 |  |
+| Reading progress for manga and light novels | 1 | Chapter or volume reached, out of the latest released |
+| Notes on each entry | 1 | Free text, saved as you type |
+| Safe delete with undo | 1 | See non-functional section |
+| Releases feed | 2 | New and upcoming seasons, episodes, chapters, volumes |
+| “New” badges and alerts on series with news | 2 | Driven by the feed and by unread chapters |
+| Profile page with stats | 2 |  |
+| Films, TV and books (TMDB, Open Library) | 3 | Same series model, Films & books tab |
+| Weighted scores, import from MyAnimeList, recommendations | Later |  |
+
+## Library
+
+- [ ] Tabs: **All**, **Anime & manga**, **Films & books**, each with a count. Tabs only filter one shared library; they never split the data.
+- [ ] A series’ tab comes from its `category` (`anime` or `western`), set from the first entry added and changeable by hand. One series can mix sources, for example One Piece with anime, manga and the Netflix live action.
+- [ ] Each row shows a small poster, the score ring, the name, the kinds of entries it holds and how many are rated.
+- [ ] The score ring fills in proportion to the series average out of 10.
+- [ ] A **New** badge shows when the series has unread news or new chapters past your progress.
+- [ ] Search box filters the list by name as you type; no match shows a message and a Clear search button.
+- [ ] Sort: Top rated, A to Z (ignoring a leading “The”), Most entries, Recently added.
+- [ ] Clicking a row opens the series page, with a back button to the library.
+
+## Series page
+
+- [ ] Header: series poster next to a large score ring with the average, plus “average of N rated of M entries”. Unrated entries don’t count.
+- [ ] Alert box when there is news (“Season 3 announced”) or unread chapters, with a button to the Releases feed.
+- [ ] Entries grouped by type: Anime, TV series, Films, Manga, Light novel, Books.
+- [ ] Each entry has its own poster: each anime season or film uses its own cover; manga and light novels use the volume 1 cover.
+- [ ] Rating: ten dots, tap dot N to rate N out of 10, tap the same dot again to clear.
+- [ ] Status shown under the entry title.
+- [ ] Manga and light novels: “Read up to Chapter X of Y out” (or Volume), with minus and plus buttons, never below 0 or above the latest released. A badge shows “N new chapters” when you are behind on something you are reading.
+- [ ] Notes: a text box under every entry, saved as you type.
+- [ ] Button to add another season, volume or film to the series.
+
+## Releases feed
+
+A timeline of news, newest first, that updates as soon as a new season, episode, chapter or volume is announced or released.
+
+- [ ] Top tabs: **From my library** (only series you have) and **Everything**.
+- [ ] Filter pills: **All**, **Out now**, **Upcoming**.
+- [ ] Each post shows the series avatar, series name, kind of news (Announcement, New chapter, Airing, New volume), how long ago, a title and one or two lines of detail.
+- [ ] Posts about your own reading are personal: “You are on chapter 136, so 5 chapters are waiting.”
+- [ ] Unread posts from your library have a dot; the Releases menu item shows the unread count.
+- [ ] “Open in library” opens that series and marks the post read; for series you don’t have, “Add to library”.
+- [ ] Side panel on every page: **Waiting for you** (unread chapters by series) and **Coming up** (upcoming releases from your library).
+- [ ] The app checks the APIs on a schedule (for example hourly) and creates feed posts from what changed.
+
+## Profile
+
+- [ ] Banner, avatar, name and a one-line bio.
+- [ ] Headline counts: series, entries logged, entries finished.
+- [ ] **How you rate:** a bar chart of how many entries got each score from 1 to 10, plus your overall average.
+- [ ] **What you log:** a bar split by type (Anime, Manga, Light novel, TV, Films, Books) with counts, and total manga chapters read.
+- [ ] **Your top three** series by average score.
+- [ ] All stats recalculate when you change a rating or progress.
+
+## Layout and visual design
+
+The approved mockup is the Arc artboard on the [Anime tracker UI canvas](https://claude.ai/artifact/KyUnufemsfN92mXZcDdUnt).
+
+- **Layout:** three columns like a social feed. Left: menu (Releases, Library, Profile), an “Add to library” button, your name. Middle: the page content. Right: global search, Waiting for you, Coming up. On a phone the columns stack.
+- **Logo:** the word Arc with a small arc mark ending in a coral dot.
+- **Signature element:** the score ring around each average.
+- **Colours:** background #FBFAFF, ink #16141F, muted text #615C73, lines #E6E3EE, main accent violet #5B3DF5, news accent coral #FF6B4A.
+- **Fonts:** Bricolage Grotesque for headings and scores, Figtree for body text.
+- **Rules:** buttons and controls at least 44 px tall, visible keyboard focus, text contrast at least 4.5:1, no emoji as icons.
+
+## Data sources and APIs
+
+Each source sits behind its own search function that returns one shared format (title, type, year, cover, external id), so new sources can be added without changing the pages.
+
+| Source | Used for | Version | To confirm |
+| --- | --- | --- | --- |
+| AniList GraphQL API | Search anime, manga, light novels; covers (`coverImage`, incl. its colour); related seasons and adaptations (`relations`); airing schedule and upcoming titles | 1 | Rate limits; cache titles and covers in the database instead of calling on every page load |
+| MangaDex API (or similar) | Latest chapter numbers for ongoing manga | 2 | AniList often does not list chapter counts for ongoing manga |
+| MyAnimeList API | Possible import and news | Later | Whether a usable announcements source exists |
+| TMDB API | Films and TV, including film collections | 3 | Already used in CineMatch |
+| Open Library or Google Books | Books | 3 |  |
+
+## Data model
+
+A user has many collections (series); a collection has many entries; feed posts point at an entry’s external id. The series score is computed with SQL, `AVG(rating) WHERE rating IS NOT NULL`, never stored.
+
+| Table | Main columns |
+| --- | --- |
+| users | id, email, password\_hash, display\_name, bio, created\_at |
+| collections | id, user\_id, name, category (anime / western), cover\_url, cover\_color, created\_at, deleted\_at |
+| entries | id, collection\_id, source (anilist / tmdb / books), external\_id, type (anime / manga / novel / movie / tv / book), title, season, cover\_url, status, rating (1 to 10, nullable), progress, progress\_unit (chapter / volume / book), latest\_released, note, deleted\_at |
+| feed\_posts | id, source, external\_id, kind (announcement / airing / new chapter / new volume), title, body, release\_date, when (out / upcoming), created\_at |
+| post\_reads | user\_id, post\_id, read\_at |
+
+## Non-functional
+
+- [ ] **Accounts:** passwords hashed; every route that reads or changes data checks the user is logged in and owns the item.
+- [ ] **Secrets:** API keys, database URL and secret key only in environment variables; `.env` in `.gitignore`.
+- [ ] **Safe delete:** a confirmation that names the item, the request sends the exact id of the clicked item, the server checks ownership, rows are soft-deleted (`deleted_at`) with Undo for a few seconds, and the list reloads from the server after every create and delete.
+- [ ] **Backups:** automatic database backups or a weekly export.
+- [ ] **Accessibility:** real buttons and inputs, labels on icon buttons and text fields, 44 px touch targets, 4.5:1 text contrast, works at phone width.
+- [ ] **Deployment:** Render with gunicorn, `debug` off, free-tier wake-up delay noted in the README.
+- [ ] **Honesty in the repo:** README says AI helped build it and what was done by hand.
+
+## Open questions
+
+- Which source gives reliable chapter counts for ongoing manga and light novel volumes?
+- How often should the feed check for news, and should it ever notify outside the app (email, push)?
+- Should anime entries also track episodes watched, or only manga and light novels?
+- Is the library private only, or can the profile be shared with a public link?
+- Final name check: is “Arc” free to use as a repo and site name?

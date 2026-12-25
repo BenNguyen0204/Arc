@@ -1,0 +1,213 @@
+:root {
+  --bg: #FBFAFF;
+  --surface: #FFFFFF;
+  --field: #F1EFF7;
+  --ink: #16141F;
+  --muted: #615C73;
+  --line: #E6E3EE;
+  --violet: #5B3DF5;
+  --peach: #FFB8A6;
+  --heading: "Bricolage Grotesque", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Figtree, system-ui, sans-serif;
+}
+
+button, input { font-family: inherit; }
+button:enabled { cursor: pointer; }
+
+:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+
+h1, h2 { margin: 0; font-family: var(--heading); font-weight: 800; }
+
+/* Columns */
+.layout {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.menu { flex: 0 0 236px; padding: 18px 16px; }
+
+main {
+  flex: 1 1 560px;
+  min-width: 0;
+  max-width: 640px;
+  min-height: 100vh;
+  border: solid var(--line);
+  border-width: 0 1px;
+  background: var(--surface);
+}
+
+.glance { flex: 0 1 340px; padding: 14px 20px; }
+
+/* Left menu */
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 22px;
+  font: 800 30px var(--heading);
+  letter-spacing: -0.02em;
+}
+
+nav { display: flex; flex-direction: column; gap: 4px; }
+
+nav a {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 52px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+nav svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+nav a:hover, .user:hover { background: var(--field); }
+nav a[aria-current] { background: #EEEAFF; font-weight: 800; }
+nav a[aria-current] svg { stroke-width: 2.6; }
+
+.add, .auth button {
+  width: 100%;
+  height: 52px;
+  margin-top: 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--violet);
+  color: #FFFFFF;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+  padding: 10px 12px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.user small { display: block; color: var(--muted); font-size: 14px; }
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--peach);
+  font-weight: 700;
+}
+
+.user strong { overflow-wrap: anywhere; }
+
+.logout {
+  height: 44px;
+  margin-top: 4px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.logout:hover { background: var(--field); }
+
+/* Sign up and log in */
+.auth {
+  max-width: 420px;
+  min-height: 0;
+  margin: 48px auto;
+  padding: 18px 24px 24px;
+  border-width: 1px;
+  border-radius: 18px;
+}
+
+.auth .logo { padding-left: 0; }
+.auth h1 { padding: 0; border: 0; }
+.auth label { display: block; margin-top: 16px; font-size: 15px; font-weight: 600; }
+
+.auth input {
+  width: 100%;
+  height: 46px;
+  margin-top: 6px;
+  padding: 0 16px;
+  border: 1px solid #9A95AA;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.auth small { display: block; margin-top: 6px; color: var(--muted); font-size: 14px; font-weight: 400; }
+.auth p { margin: 20px 0 0; color: var(--muted); font-size: 15px; }
+.auth p a { color: var(--violet); font-weight: 600; }
+.auth .error { margin-top: 12px; color: #B3261E; font-weight: 600; }
+
+/* Page content */
+h1 { padding: 16px 20px; border-bottom: 1px solid var(--line); font-size: 24px; }
+.empty { margin: 0; padding: 20px; color: var(--muted); }
+
+/* Right panel */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--field);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.search input::placeholder { color: var(--muted); opacity: 1; }
+
+.card {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.card h2 { font-size: 20px; }
+.card p { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
+
+/* Phone: columns stack */
+@media (max-width: 796px) {
+  .menu, main, .glance { flex: 1 1 100%; max-width: none; }
+  main { min-height: 0; border-width: 1px 0; }
+}
