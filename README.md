@@ -2,7 +2,7 @@
 
 A web app for tracking anime, manga and light novels, grouped by series, with your own ratings, reading progress and notes. Films, TV and books come later.
 
-**Status:** early development. Accounts, the database tables and the page layout work. The Releases, Library and Profile pages are still empty.
+**Status:** early development. You can sign up, search AniList and add series to your library. Ratings, reading progress, notes, the Releases feed and Profile stats are not built yet.
 
 The full plan is in [docs/Arc requirements.md](docs/Arc%20requirements.md).
 

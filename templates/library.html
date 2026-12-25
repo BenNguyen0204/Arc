@@ -2,5 +2,12 @@
 {% block title %}Library{% endblock %}
 {% block content %}
 <h1>Library</h1>
+{% for collection, entry_count in rows %}
+<a class="title-row" href="{{ url_for('pick_entries', collection_id=collection.id) }}">
+  <img src="{{ collection.cover_url }}" alt="" loading="lazy">
+  <span>{{ collection.name }}<small>{{ entry_count }} {{ "entry" if entry_count == 1 else "entries" }}</small></span>
+</a>
+{% else %}
 <p class="empty">Your library is empty.</p>
+{% endfor %}
 {% endblock %}

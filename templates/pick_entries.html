@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ collection.name }}{% endblock %}
+{% block content %}
+<h1>{{ collection.name }}</h1>
+{% if error %}
+<p class="error" role="alert">{{ error }}</p>
+{% else %}
+<p class="empty">This series is in your library. Tick anything else you want to track with it.</p>
+<form method="post">
+  {% for type, heading in [("anime", "Anime"), ("movie", "Films"), ("manga", "Manga"), ("novel", "Light novels")] %}
+  {% for t in titles if t.type == type %}
+  {% if loop.first %}<h2>{{ heading }}</h2>{% endif %}
+  {% set have = t.external_id in owned %}
+  <label class="title-row">
+    <input type="checkbox" name="external_id" value="{{ t.external_id }}" {% if have %}checked disabled{% endif %}>
+    <img src="{{ t.cover_url }}" alt="" loading="lazy">
+    <span>{{ t.title }}<small>{{ t.year or "Date not announced" }}{% if have %} · In your library{% endif %}</small></span>
+  </label>
+  {% endfor %}
+  {% endfor %}
+  <div class="save"><button class="primary" type="submit">Save</button></div>
+</form>
+{% endif %}
+{% endblock %}

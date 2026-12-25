@@ -86,7 +86,7 @@ nav a:hover, .user:hover { background: var(--field); }
 nav a[aria-current] { background: #EEEAFF; font-weight: 800; }
 nav a[aria-current] svg { stroke-width: 2.6; }
 
-.add, .auth button {
+.add, .auth button, .primary {
   width: 100%;
   height: 52px;
   margin-top: 20px;
@@ -205,6 +205,47 @@ h1 { padding: 16px 20px; border-bottom: 1px solid var(--line); font-size: 24px; 
 
 .card h2 { font-size: 20px; }
 .card p { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
+
+/* Title rows: search results, checklist and library */
+.add { display: grid; place-items: center; text-decoration: none; }
+main .search { margin: 12px 20px; }
+.search:focus-within { outline: 3px solid var(--violet); outline-offset: 2px; }
+.search input:focus-visible { outline: none; }
+main .error { margin: 0; padding: 16px 20px; color: #B3261E; font-weight: 600; }
+main h2 { padding: 20px 20px 4px; font-size: 18px; }
+
+.titles { margin: 0; padding: 0; list-style: none; }
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+label.title-row { cursor: pointer; }
+a.title-row:hover, label.title-row:hover { background: var(--bg); }
+.title-row img { flex-shrink: 0; width: 46px; height: 68px; border-radius: 6px; object-fit: cover; background: var(--field); }
+.title-row > span { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.title-row small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; font-weight: 400; }
+.title-row input { flex-shrink: 0; width: 24px; height: 24px; accent-color: var(--violet); }
+
+.title-row button {
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid #CFCADC;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.save { position: sticky; bottom: 0; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--surface); }
+.save .primary { margin: 0; }
 
 /* Phone: columns stack */
 @media (max-width: 796px) {

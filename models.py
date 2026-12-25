@@ -77,3 +77,11 @@ class PostRead(db.Model):
     user_id = db.Column(db.ForeignKey("users.id"), primary_key=True)
     post_id = db.Column(db.ForeignKey("feed_posts.id"), primary_key=True)
     read_at = timestamp(nullable=False, server_default=db.func.now())
+
+
+class ApiCache(db.Model):
+    """Public title data from outside APIs. Shared by everyone, so it has no user_id."""
+    __tablename__ = "api_cache"
+    key = db.Column(db.Text, primary_key=True)  # "search:<text>" or "series:<external id>"
+    data = db.Column(db.JSON, nullable=False)
+    fetched_at = timestamp(nullable=False)

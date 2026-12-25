@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Add to library{% endblock %}
+{% block content %}
+<h1>Add to library</h1>
+<form class="search" role="search">
+  <input type="search" name="q" value="{{ q }}" aria-label="Search anime, manga and light novels" placeholder="Search anime, manga and light novels" maxlength="100" required>
+</form>
+{% if error %}
+<p class="error" role="alert">{{ error }}</p>
+{% elif q and not results %}
+<p class="empty">Nothing found for “{{ q }}”. Check the spelling or try the Japanese title.</p>
+{% endif %}
+<ul class="titles">
+  {% for t in results %}
+  <li class="title-row">
+    <img src="{{ t.cover_url }}" alt="" loading="lazy">
+    <span>{{ t.title }}<small>{{ {"anime": "Anime", "movie": "Film", "manga": "Manga", "novel": "Light novel"}[t.type] }}{% if t.year %} · {{ t.year }}{% endif %}</small></span>
+    <form method="post" action="{{ url_for('create_collection') }}">
+      <button name="external_id" value="{{ t.external_id }}" aria-label="Add {{ t.title }} to library">Add to library</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}
