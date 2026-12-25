@@ -2,13 +2,29 @@
 
 A web app for tracking anime, manga and light novels, grouped by series, with your own ratings, reading progress and notes. Films, TV and books come later.
 
-**Status:** early development. You can browse the top 50 anime, overall or by genre, without an account, or sign up, search AniList and add series to your library. Ratings, reading progress, notes, the Releases feed and Profile stats are not built yet.
+**Status:** early development. You can browse the top 50 anime, overall or by genre, without an account, or sign up, search AniList, add series to your library and get recommendations by genre. Ratings, reading progress, notes, the Releases feed and Profile stats are not built yet.
 
-The full plan is in [docs/Arc requirements.md](docs/Arc%20requirements.md).
+The full plan is in [docs/arcrequirements.md](docs/arcrequirements.md).
 
 ## Stack
 
 Flask, PostgreSQL (SQLAlchemy), Jinja templates, plain CSS and JS.
+
+## Project structure
+
+```
+app/                 the web app
+  __init__.py        setup, and which pages need login
+  routes.py          the pages
+  models.py          the database tables
+  anilist.py         AniList search and top lists, with caching
+  templates/         HTML (names starting with _ are shared pieces)
+  static/            CSS
+tests/               automatic tests
+docs/                requirements and design
+create_tables.py     creates the database tables
+backfill_genres.py   saves genres for entries added before genres were stored
+```
 
 ## Run it locally
 
@@ -31,7 +47,7 @@ Then create the tables and start the app:
 
 ```powershell
 venv\Scripts\python create_tables.py
-venv\Scripts\flask run --debug
+venv\Scripts\python -m flask run --debug
 ```
 
 Open http://127.0.0.1:5000. Browsing Discover needs no account; sign up to keep a library.
@@ -39,10 +55,10 @@ Open http://127.0.0.1:5000. Browsing Discover needs no account; sign up to keep 
 ## Tests
 
 ```powershell
-venv\Scripts\python -m unittest
+venv\Scripts\python -m unittest discover -s tests -t .
 ```
 
-The tests use a temporary in-memory database, not the one in `.env`.
+The tests use a temporary in-memory database, not the one in `.env`. Use the full command: the tests delete all tables, so they refuse to start on any other database.
 
 ## Deployment
 

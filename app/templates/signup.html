@@ -6,8 +6,8 @@
   <h1>Sign up</h1>
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   <form method="post">
-    <label>Name <input name="display_name" value="{{ request.form.display_name }}" maxlength="50" autocomplete="name" required></label>
-    <label>Email <input type="email" name="email" value="{{ request.form.email }}" maxlength="254" autocomplete="email" required></label>
+    <label>Username <input name="username" value="{{ request.form.username }}" minlength="3" maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <small>3 to 30 letters, numbers, dots, dashes or underscores</small></label>
     <label>Password <input type="password" name="password" minlength="8" autocomplete="new-password" required>
       <small>At least 8 characters</small></label>
     <button type="submit">Sign up</button>

@@ -1,15 +1,11 @@
-"""Run with: python -m unittest. Uses a temporary in-memory database and a fake AniList."""
-import os
+"""Uses a temporary in-memory database and a fake AniList."""
 import unittest
 from datetime import timedelta
 from unittest.mock import patch
 
-os.environ["DATABASE_URL"] = "sqlite://"
-os.environ["SECRET_KEY"] = "test"
-
-import anilist
-from app import app
-from models import ApiCache, Collection, Entry, db
+from app import anilist
+from app.models import ApiCache, Collection, Entry, db
+from tests import app
 
 
 def media(id, type, format, links=()):
@@ -17,7 +13,7 @@ def media(id, type, format, links=()):
         "id": id, "type": type, "format": format, "isAdult": False, "startDate": {"year": 2000 + id},
         "title": {"romaji": f"Title {id}", "english": None},
         "coverImage": {"large": f"https://img/{id}.jpg", "color": None},
-        "relations": {"edges": [{"relationType": kind, "node": {"id": to}} for kind, to in links]},
+        "genres": ["Action", "Drama"], "relations": {"edges": [{"relationType": kind, "node": {"id": to}} for kind, to in links]},
     }
 
 
@@ -43,7 +39,7 @@ class AddTest(unittest.TestCase):
         self.addCleanup(context.pop)
         self.addCleanup(db.drop_all)
         self.addCleanup(db.session.remove)
-        patcher = patch("anilist._fetch", side_effect=fake_fetch)
+        patcher = patch("app.anilist._fetch", side_effect=fake_fetch)
         self.fetch = patcher.start()
         self.addCleanup(patcher.stop)
         self.ana, self.bob = self.sign_up("ana"), self.sign_up("bob")
@@ -51,7 +47,7 @@ class AddTest(unittest.TestCase):
     def sign_up(self, name):
         client = app.test_client()
         self.call(client, "POST", "/signup",
-                  data={"display_name": name, "email": f"{name}@example.com", "password": "correct horse"})
+                  data={"username": name, "password": "correct horse"})
         return client
 
     # Flask-Login caches the user on the app context, so give each request its own.
@@ -95,6 +91,7 @@ class AddTest(unittest.TestCase):
             ("3", "movie", "Title 3", "https://img/3.jpg"),
             ("4", "novel", "Title 4", "https://img/4.jpg"),
         ])
+        self.assertEqual([g.genre for g in Entry.query.first().genres], ["Action", "Drama"])
         self.assertIn("3 entries", self.call(self.ana, "GET", "/library").text)
 
     def test_adding_twice_opens_the_same_series(self):
@@ -116,7 +113,3 @@ class AddTest(unittest.TestCase):
         self.assertEqual(self.add(self.ana, 1).status_code, 502)
         self.assertEqual(self.call(self.ana, "GET", "/add?q=new").status_code, 502)
         self.assertEqual(Collection.query.count(), 0)
-
-
-if __name__ == "__main__":
-    unittest.main()

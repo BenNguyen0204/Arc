@@ -1,39 +1,13 @@
-import os
+import re
 from datetime import datetime, timezone
 
-from dotenv import load_dotenv
-from flask import Flask, abort, redirect, render_template, request, url_for
-from flask_login import LoginManager, current_user, login_user, logout_user
+from flask import abort, make_response, redirect, render_template, request, url_for
+from flask_login import current_user, login_user, logout_user
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-import anilist
-from models import Collection, Entry, User, db
-
-load_dotenv()
-
-app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
-app.config["SQLALCHEMY_DATABASE_URI"] = os.environ["DATABASE_URL"]
-# Stops other websites from sending forms as the logged-in user.
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-db.init_app(app)
-
-login_manager = LoginManager(app)
-login_manager.login_view = "login"
-login_manager.login_message = None
-
-
-@login_manager.user_loader
-def load_user(user_id):
-    return db.session.get(User, int(user_id))
-
-
-@app.before_request
-def require_login():
-    # Every page is private unless listed here, so a new page can't be left open by mistake.
-    if request.endpoint not in ("discover", "top", "login", "signup", "static") and not current_user.is_authenticated:
-        return login_manager.unauthorized()
+from app import anilist, app
+from app.models import Collection, Entry, EntryGenre, User, db
 
 
 @app.route("/signup", methods=["GET", "POST"])
@@ -42,23 +16,20 @@ def signup():
         return redirect(url_for("discover"))
     error = None
     if request.method == "POST":
-        name = request.form.get("display_name", "").strip()
-        email = request.form.get("email", "").strip().lower()
+        username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-        if not name or len(name) > 50:
-            error = "Enter a name of up to 50 characters."
-        elif "@" not in email or len(email) > 254:
-            error = "Enter a valid email address."
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{3,30}", username):
+            error = "Use 3 to 30 letters, numbers, dots, dashes or underscores for the username."
         elif len(password) < 8:
             error = "Use a password of at least 8 characters."
         else:
-            user = User(display_name=name, email=email, password_hash=generate_password_hash(password))
+            user = User(username=username, password_hash=generate_password_hash(password))
             db.session.add(user)
             try:
                 db.session.commit()
             except IntegrityError:
                 db.session.rollback()
-                error = "That email already has an account. Log in instead."
+                error = "That username is taken. Choose another, or log in if it's yours."
             else:
                 login_user(user)
                 return redirect(url_for("discover"))
@@ -71,11 +42,13 @@ def login():
         return redirect(url_for("discover"))
     error = None
     if request.method == "POST":
-        user = User.query.filter_by(email=request.form.get("email", "").strip().lower()).first()
+        user = User.query.filter(
+            db.func.lower(User.username) == request.form.get("username", "").strip().lower()
+        ).first()
         if user and check_password_hash(user.password_hash, request.form.get("password", "")):
             login_user(user)
             return redirect(url_for("discover"))
-        error = "Wrong email or password."
+        error = "Wrong username or password."
     return render_template("login.html", error=error), 401 if error else 200
 
 
@@ -85,10 +58,10 @@ def logout():
     return redirect(url_for("login"))
 
 
-# One line per tab: address, label, and a function that returns (rows, updated_at, ok)
-# in the format described in anilist.top_anime.
+# One line per tab: address, label, a function that takes a genre (or None) and returns
+# (rows, updated_at, ok) as described in anilist.top_anime, and one that returns the genres.
 DISCOVER_TABS = {
-    "anime": ("Top anime", anilist.top_anime),
+    "anime": ("Top anime", anilist.top_anime, anilist.anime_genres),
 }
 
 
@@ -97,7 +70,15 @@ def discover():
     tab = request.args.get("tab", "anime")
     if tab not in DISCOVER_TABS:
         abort(404)
-    return render_template("discover.html", tabs=DISCOVER_TABS, tab=tab, **top_list(*DISCOVER_TABS[tab][1]()))
+    _, get_rows, get_genres = DISCOVER_TABS[tab]
+    genres = get_genres()
+    genre = request.args.get("genre") or None
+    # Only real genres, so made-up addresses can't fill the cache.
+    if genre and genres and genre not in genres:
+        abort(404)
+    return render_template(
+        "discover.html", tabs=DISCOVER_TABS, tab=tab, genres=genres, genre=genre, **top_list(*get_rows(genre))
+    )
 
 
 def top_list(rows, updated_at, ok):
@@ -109,19 +90,64 @@ def top_list(rows, updated_at, ok):
     return {"rows": rows, "hours": hours, "ok": ok, "owned": owned}
 
 
-@app.get("/top")
-def top():
-    return top_page("Top 50 anime", anilist.top_anime, anilist.anime_genres)
+FAVOURITE_GENRE = db.text("""
+    SELECT entry_genres.genre, AVG(entries.rating) AS average, COUNT(*) AS entry_count
+    FROM entry_genres
+    JOIN entries ON entries.id = entry_genres.entry_id
+    JOIN collections ON collections.id = entries.collection_id
+    WHERE collections.user_id = :user_id
+      AND collections.deleted_at IS NULL
+      AND entries.deleted_at IS NULL
+      AND entries.rating IS NOT NULL
+    GROUP BY entry_genres.genre
+    HAVING COUNT(*) >= 3
+    ORDER BY average DESC, entry_count DESC, entry_genres.genre
+    LIMIT 1
+""")
+
+MOST_COMMON_GENRE = db.text("""
+    SELECT entry_genres.genre, COUNT(*) AS entry_count
+    FROM entry_genres
+    JOIN entries ON entries.id = entry_genres.entry_id
+    JOIN collections ON collections.id = entries.collection_id
+    WHERE collections.user_id = :user_id
+      AND collections.deleted_at IS NULL
+      AND entries.deleted_at IS NULL
+    GROUP BY entry_genres.genre
+    ORDER BY entry_count DESC, entry_genres.genre
+    LIMIT 1
+""")
 
 
-def top_page(title, get_rows, get_genres):
-    # For movies later: add a route that calls this with that source's two functions.
-    genre = request.args.get("genre") or None
-    genres = get_genres()
+def default_genre():
+    """Returns (genre, a line explaining why)."""
+    user = {"user_id": current_user.id}
+    row = db.session.execute(FAVOURITE_GENRE, user).first()
+    if row:
+        return row.genre, (
+            f"Your favourite genre: {row.genre} (avg {row.average:.1f} over {row.entry_count} rated entries)"
+        )
+    row = db.session.execute(MOST_COMMON_GENRE, user).first()
+    return row.genre if row else "Action", "Your favourite genre: N/A (not enough ratings yet)"
+
+
+@app.get("/recommend")
+def recommend():
+    genres = anilist.anime_genres()
+    default, reason = default_genre()
+    genre = request.args.get("genre") or default
     # Only real genres, so made-up addresses can't fill the cache.
-    if genre and genres and genre not in genres:
+    if genres and genre not in genres:
         abort(404)
-    return render_template("top.html", title=title, genre=genre, genres=genres, **top_list(*get_rows(genre)))
+    owned = {e.external_id for e in my_entries().filter(Entry.source == "anilist")}
+    rows, ok = anilist.recommendations(genre, owned)
+    page = make_response(render_template(
+        "recommend.html", genres=genres, genre=genre, reason=reason, rows=rows, ok=ok, hours=None, owned=set(),
+        empty=f"You've seen all the top {genre} anime. Try another genre.",
+    ))
+    # Makes the browser's Back button reload the list, so a title you just added is gone.
+    page.headers["Cache-Control"] = "no-store"
+    return page
 
 
 @app.get("/releases")
@@ -162,6 +188,7 @@ def new_entry(collection, title):
         title=title["title"],
         cover_url=title["cover_url"],
         status="Plan to watch" if title["type"] in ("anime", "movie") else "Plan to read",
+        genres=[EntryGenre(genre=genre) for genre in title["genres"]],
     )
 
 

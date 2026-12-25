@@ -3,9 +3,12 @@
 {% block content %}
 <h1>Discover</h1>
 <div class="tabs">
-  {% for key, (label, _) in tabs.items() %}
+  {% for key, (label, _, _) in tabs.items() %}
   <a href="{{ url_for('discover', tab=key) }}" {% if key == tab %}aria-current="page"{% endif %}><span>{{ label }}</span></a>
   {% endfor %}
 </div>
+{% set show_all = true %}
+{% include "_genre_chips.html" %}
+{% set ranked = true %}
 {% include "_top_list.html" %}
 {% endblock %}

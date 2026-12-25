@@ -23,15 +23,15 @@
     <nav>
       {% call nav_link("discover", "Discover") %}M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z{% endcall %}
       {% call nav_link("releases", "Releases") %}M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z{% endcall %}
-      {% call nav_link("top", "Top 50") %}M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z{% endcall %}
+      {% call nav_link("recommend", "Recommend") %}M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z{% endcall %}
       {% call nav_link("library", "Library") %}M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 2 15.5-3.5 1z{% endcall %}
       {% call nav_link("profile", "Profile") %}M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5{% endcall %}
     </nav>
     <a class="add" href="{{ url_for('add') }}">Add to library</a>
     {% if current_user.is_authenticated %}
     <a class="user" href="{{ url_for('profile') }}">
-      <span class="avatar" aria-hidden="true">{{ current_user.display_name[0]|upper }}</span>
-      <span><strong>{{ current_user.display_name }}</strong><small>{% set arcs = current_user.arc_count %}{{ arcs }} {{ "arc" if arcs == 1 else "arcs" }}</small></span>
+      <span class="avatar" aria-hidden="true">{{ current_user.username[0]|upper }}</span>
+      <span><strong>{{ current_user.username }}</strong><small>{% set arcs = current_user.arc_count %}{{ arcs }} {{ "arc" if arcs == 1 else "arcs" }}</small></span>
     </a>
     <form method="post" action="{{ url_for('logout') }}">
       <button class="account" type="submit">Log out</button>

@@ -16,11 +16,13 @@ def created():
 class User(UserMixin, db.Model):
     __tablename__ = "users"
     id = db.Column(db.Integer, primary_key=True)
-    email = db.Column(db.Text, nullable=False, unique=True)  # always stored lowercase
+    username = db.Column(db.Text, nullable=False)
     password_hash = db.Column(db.Text, nullable=False)
-    display_name = db.Column(db.Text, nullable=False)
     bio = db.Column(db.Text)
     created_at = created()
+
+    # "Ben" and "ben" count as the same name.
+    __table_args__ = (db.Index("users_username_key", db.func.lower(username), unique=True),)
 
     @property
     def arc_count(self):
@@ -57,6 +59,13 @@ class Entry(db.Model):
     latest_released = db.Column(db.Integer)
     note = db.Column(db.Text)
     deleted_at = timestamp()
+    genres = db.relationship("EntryGenre", cascade="all, delete-orphan")
+
+
+class EntryGenre(db.Model):
+    __tablename__ = "entry_genres"
+    entry_id = db.Column(db.ForeignKey("entries.id"), primary_key=True)
+    genre = db.Column(db.Text, primary_key=True)
 
 
 class FeedPost(db.Model):

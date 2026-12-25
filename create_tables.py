@@ -1,6 +1,6 @@
 """Create any missing tables. Safe to run again: it never changes or deletes existing ones."""
 from app import app
-from models import db
+from app.models import db
 
 with app.app_context():
     db.create_all()

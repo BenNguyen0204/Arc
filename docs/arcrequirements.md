@@ -108,9 +108,10 @@ A user has many collections (series); a collection has many entries; feed posts 
 
 | Table | Main columns |
 | --- | --- |
-| users | id, email, password\_hash, display\_name, bio, created\_at |
+| users | id, username (unique, ignoring capitals), password\_hash, bio, created\_at |
 | collections | id, user\_id, name, category (anime / western), cover\_url, cover\_color, created\_at, deleted\_at |
 | entries | id, collection\_id, source (anilist / tmdb / books), external\_id, type (anime / manga / novel / movie / tv / book), title, season, cover\_url, status, rating (1 to 10, nullable), progress, progress\_unit (chapter / volume / book), latest\_released, note, deleted\_at |
+| entry\_genres | entry\_id, genre (one row per genre, from AniList) |
 | feed\_posts | id, source, external\_id, kind (announcement / airing / new chapter / new volume), title, body, release\_date, when (out / upcoming), created\_at |
 | post\_reads | user\_id, post\_id, read\_at |
 

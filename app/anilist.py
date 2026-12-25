@@ -1,5 +1,5 @@
 """AniList search. Everything here returns titles in one shared format:
-source, external_id, title, type, year, cover_url, cover_color."""
+source, external_id, title, type, year, cover_url, cover_color, genres."""
 import json
 import time
 from datetime import datetime, timedelta, timezone
@@ -8,17 +8,19 @@ from urllib.request import Request, urlopen
 
 from sqlalchemy.exc import IntegrityError
 
-from models import ApiCache, db
+from app.models import ApiCache, db
 
 MAX_AGE = timedelta(days=1)
-FIELDS = "id type format isAdult startDate { year } title { romaji english } coverImage { large color }"
+FIELDS = "id type format isAdult startDate { year } title { romaji english } coverImage { large color } genres"
 SEARCH = """query ($search: String) { Page(perPage: 30) {
   media(search: $search, isAdult: false, sort: SEARCH_MATCH) { %s } } }""" % FIELDS
 RELATED = """query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, isAdult: false) { %s
   relations { edges { relationType(version: 2) node { id } } } } } }""" % FIELDS
-TOP_ANIME = """query ($genres: [String]) { Page(perPage: 50) {
-  media(type: ANIME, sort: SCORE_DESC, popularity_greater: 50000, isAdult: false, genre_in: $genres) {
-    %s averageScore genres } } }""" % FIELDS
+PAGE_SIZE = 50  # the most AniList allows
+TOP_ANIME = """query ($popularity: Int, $genres: [String], $page: Int) { Page(page: $page, perPage: 50) {
+  media(type: ANIME, sort: SCORE_DESC, popularity_greater: $popularity, isAdult: false, genre_in: $genres) {
+    %s averageScore } } }""" % FIELDS
+GENRES_BY_ID = "query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id genres } } }"
 FORMATS = {"TV_SHORT": "TV short", "MOVIE": "Movie", "SPECIAL": "Special"}
 # Same story only: spin-offs, side stories and recaps are left out.
 SAME_SERIES = {"PREQUEL", "SEQUEL", "SOURCE", "ADAPTATION"}
@@ -35,17 +37,47 @@ def search(text):
 
 def series(external_id):
     """The title itself plus its seasons, manga and light novels, oldest first."""
-    return _cached(f"series:{external_id}", lambda: _find_series(int(external_id)))
+    # v2: lists saved before titles had genres must not be reused.
+    return _cached(f"series:v2:{external_id}", lambda: _find_series(int(external_id)))
 
 
 def top_anime(genre=None):
-    """Rows for a top list, best first. Returns (rows, updated_at, ok) and never raises.
+    """Rows for the Discover page, best first. Returns (rows, updated_at, ok) and never raises.
 
     ok is False when AniList failed: rows are then the last saved list, or empty if there is none.
-    Each row is the shared title format plus format, genres and score (out of 10).
+    Each row is the shared title format plus format and score (out of 10).
     """
-    key = f"top:anime:{genre}" if genre else "top:anime"
-    return _cached_half_day(key, lambda: _load_top_anime(genre))
+    return _cached_half_day(
+        f"top:anime:{genre}" if genre else "top:anime", lambda: _load_top(popularity=50000, genre=genre)
+    )
+
+
+def recommendations(genre, owned, wanted=20):
+    """The best anime in a genre whose ids are not in `owned`. Returns (rows, ok) and never raises.
+
+    The saved pages are the same for everyone; owned titles are removed afterwards, on every request.
+    """
+    rows, seen, all_ok, page = [], set(owned), True, 1
+    while True:
+        titles, _, ok = _cached_half_day(
+            f"recommend:anime:{genre}:{page}", lambda: _load_top(popularity=30000, genre=genre, page=page)
+        )
+        all_ok = all_ok and ok
+        for title in titles:
+            if title["external_id"] not in seen:
+                seen.add(title["external_id"])
+                rows.append(title)
+        if len(rows) >= wanted or len(titles) < PAGE_SIZE:  # a short page is the last one
+            return rows[:wanted], all_ok
+        page += 1
+
+
+def genres_by_id(external_ids):
+    """Genres for titles already saved: {external_id: [genre, ...]}. For backfill_genres.py."""
+    return {
+        str(media["id"]): media["genres"]
+        for media in _fetch(GENRES_BY_ID, ids=[int(i) for i in external_ids])
+    }
 
 
 def anime_genres():
@@ -53,15 +85,14 @@ def anime_genres():
     return _cached_half_day("genres:anime", _load_genres)[0]
 
 
-def _load_top_anime(genre):
+def _load_top(popularity, genre=None, page=1):
     rows = [
         {
             **_title(media),
             "format": FORMATS.get(media["format"], media["format"]),
-            "genres": media["genres"][:3],
-            "score": media["averageScore"] / 10,
+            "score": (media["averageScore"] or 0) / 10,
         }
-        for media in _fetch(TOP_ANIME, genres=[genre] if genre else None)
+        for media in _fetch(TOP_ANIME, popularity=popularity, genres=[genre] if genre else None, page=page)
     ]
     if not rows and not genre:  # a genre can really be empty, the full list can't
         raise AniListError("empty list")
@@ -130,6 +161,7 @@ def _title(media):
         "year": media["startDate"]["year"],
         "cover_url": media["coverImage"]["large"],
         "cover_color": media["coverImage"]["color"],
+        "genres": media["genres"],
     }
 
 

@@ -1,15 +1,11 @@
-"""Run with: python -m unittest. Uses a temporary in-memory database and a fake AniList."""
-import os
+"""Uses a temporary in-memory database and a fake AniList."""
 import unittest
 from datetime import timedelta
 from unittest.mock import patch
 
-os.environ["DATABASE_URL"] = "sqlite://"
-os.environ["SECRET_KEY"] = "test"
-
-import anilist
-from app import app
-from models import ApiCache, db
+from app import anilist
+from app.models import ApiCache, db
+from tests import app
 
 MEDIA = [
     {
@@ -30,8 +26,9 @@ class DiscoverTest(unittest.TestCase):
         self.addCleanup(context.pop)
         self.addCleanup(db.drop_all)
         self.addCleanup(db.session.remove)
-        self.fetch = self.enterContext(patch("anilist._fetch", return_value=MEDIA))
-        self.enterContext(patch("anilist._top_retry_at", 0))
+        self.enterContext(patch("app.anilist._request", return_value={"GenreCollection": ["Action", "Horror"]}))
+        self.fetch = self.enterContext(patch("app.anilist._fetch", return_value=MEDIA))
+        self.enterContext(patch("app.anilist._top_retry_at", 0))
         self.client = app.test_client()
 
     # Flask-Login caches the user on the app context, so give each request its own.
@@ -48,14 +45,14 @@ class DiscoverTest(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         for text in ("English 1", "Romaji 2", "9.0", "8.6", "2020 · Movie", "Action, Comedy, Drama", "less than an hour"):
             self.assertIn(text, page.text)
-        self.assertNotIn("Horror", page.text)
+        self.assertNotIn("Drama, Horror", page.text)  # at most three genres per row
         response = self.call("POST", "/collections", data={"external_id": "1"})
         self.assertTrue(response.location.startswith("/login"))
         self.assertIn("Log in first", self.call("GET", response.location).text)
 
     def test_owned_titles_are_marked(self):
         self.call("POST", "/signup",
-                  data={"display_name": "Ana", "email": "ana@example.com", "password": "correct horse"})
+                  data={"username": "Ana", "password": "correct horse"})
         self.assertNotIn("In your library", self.call("GET", "/").text)
         self.call("POST", "/collections", data={"external_id": "1"})
         page = self.call("GET", "/").text
@@ -85,15 +82,23 @@ class DiscoverTest(unittest.TestCase):
 
     def test_failure_or_odd_data_without_saved_list(self):
         for result in ({"side_effect": anilist.AniListError}, {"return_value": []}, {"return_value": [{}]}):
-            with patch("anilist._fetch", **result), patch("anilist._top_retry_at", 0):
+            with patch("app.anilist._fetch", **result), patch("app.anilist._top_retry_at", 0):
                 page = self.call("GET", "/")
                 self.assertEqual(page.status_code, 200)
                 self.assertIn("load the list right now", page.text)
-        self.assertEqual(ApiCache.query.count(), 0)
+        self.assertEqual([row.key for row in ApiCache.query], ["genres:anime"])
+
+    def test_genre_filter(self):
+        self.assertIn('aria-pressed="true">All<', self.call("GET", "/").text)
+        self.fetch.return_value = MEDIA[1:]
+        page = self.call("GET", "/?genre=Horror").text
+        self.assertEqual(self.fetch.call_args.kwargs["genres"], ["Horror"])
+        self.assertIn('aria-pressed="true">Horror<', page)
+        self.assertEqual(page.count('aria-pressed="true"'), 1)
+        self.assertIn("Romaji 2", page)
+        self.assertNotIn("English 1", page)
+        self.assertIn("English 1", self.call("GET", "/").text)  # "All" is saved separately
+        self.assertEqual(self.call("GET", "/?genre=Nope").status_code, 404)
 
     def test_unknown_tab(self):
         self.assertEqual(self.call("GET", "/?tab=nope").status_code, 404)
-
-
-if __name__ == "__main__":
-    unittest.main()

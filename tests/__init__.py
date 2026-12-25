@@ -1,0 +1,16 @@
+"""Points the app at a temporary in-memory database, and refuses to run on any other.
+
+The tests delete every table, so they must never reach the real database.
+Run with: python -m unittest discover -s tests -t .
+"""
+import os
+
+os.environ["DATABASE_URL"] = "sqlite://"
+os.environ["SECRET_KEY"] = "test"
+
+from app import app  # noqa: E402
+
+# If something imported the app before this file, it has already read the real .env.
+if app.config["SQLALCHEMY_DATABASE_URI"] != "sqlite://":
+    raise RuntimeError("Tests stopped: not on the temporary database. "
+                       "Run: python -m unittest discover -s tests -t .")

@@ -273,8 +273,9 @@ h1:has(+ .tabs) { padding-bottom: 4px; border-bottom: 0; }
 .action { flex-shrink: 0; width: 122px; color: var(--muted); font-size: 14px; font-weight: 600; text-align: center; }
 
 @media (max-width: 560px) {
-  .ranked { flex-wrap: wrap; }
-  .action { width: 100%; padding-left: 102px; text-align: left; }
+  .scored { flex-wrap: wrap; }
+  .action { width: 100%; padding-left: 60px; text-align: left; }
+  .ranked .action { padding-left: 102px; }
 }
 
 /* Phone: columns stack */
