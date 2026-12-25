@@ -2,7 +2,7 @@
 
 A web app for tracking anime, manga and light novels, grouped by series, with your own ratings, reading progress and notes. Films, TV and books come later.
 
-**Status:** early development. You can sign up, search AniList and add series to your library. Ratings, reading progress, notes, the Releases feed and Profile stats are not built yet.
+**Status:** early development. You can browse the top 50 anime, overall or by genre, without an account, or sign up, search AniList and add series to your library. Ratings, reading progress, notes, the Releases feed and Profile stats are not built yet.
 
 The full plan is in [docs/Arc requirements.md](docs/Arc%20requirements.md).
 
@@ -34,7 +34,7 @@ venv\Scripts\python create_tables.py
 venv\Scripts\flask run --debug
 ```
 
-Open http://127.0.0.1:5000 and sign up.
+Open http://127.0.0.1:5000. Browsing Discover needs no account; sign up to keep a library.
 
 ## Tests
 

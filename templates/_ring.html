@@ -1,0 +1,10 @@
+{# Score ring: fills in proportion to a score out of 10. #}
+{% macro ring(score) %}
+<div class="ring" role="img" aria-label="Score {{ '%.1f'|format(score) }} out of 10">
+  <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+    <circle cx="28" cy="28" r="24"></circle>
+    <circle class="fill" cx="28" cy="28" r="24" pathLength="10" stroke-dasharray="{{ score }} 10" transform="rotate(-90 28 28)"></circle>
+  </svg>
+  <b aria-hidden="true">{{ '%.1f'|format(score) }}</b>
+</div>
+{% endmacro %}

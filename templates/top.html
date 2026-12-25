@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<form class="chips" role="group" aria-label="Genre">
+  <button aria-pressed="{{ 'false' if genre else 'true' }}">All</button>
+  {% for g in genres %}
+  <button name="genre" value="{{ g }}" aria-pressed="{{ 'true' if g == genre else 'false' }}">{{ g }}</button>
+  {% endfor %}
+</form>
+{% if not genres %}
+<p class="error" role="alert">Couldn’t load the genres right now. Try again in a minute.</p>
+{% endif %}
+{% include "_top_list.html" %}
+{% endblock %}

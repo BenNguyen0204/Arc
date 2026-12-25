@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Discover{% endblock %}
+{% block content %}
+<h1>Discover</h1>
+<div class="tabs">
+  {% for key, (label, _) in tabs.items() %}
+  <a href="{{ url_for('discover', tab=key) }}" {% if key == tab %}aria-current="page"{% endif %}><span>{{ label }}</span></a>
+  {% endfor %}
+</div>
+{% include "_top_list.html" %}
+{% endblock %}

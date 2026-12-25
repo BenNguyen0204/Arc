@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timezone
 
 from dotenv import load_dotenv
 from flask import Flask, abort, redirect, render_template, request, url_for
@@ -31,14 +32,14 @@ def load_user(user_id):
 @app.before_request
 def require_login():
     # Every page is private unless listed here, so a new page can't be left open by mistake.
-    if request.endpoint not in ("login", "signup", "static") and not current_user.is_authenticated:
+    if request.endpoint not in ("discover", "top", "login", "signup", "static") and not current_user.is_authenticated:
         return login_manager.unauthorized()
 
 
 @app.route("/signup", methods=["GET", "POST"])
 def signup():
     if current_user.is_authenticated:
-        return redirect(url_for("releases"))
+        return redirect(url_for("discover"))
     error = None
     if request.method == "POST":
         name = request.form.get("display_name", "").strip()
@@ -60,20 +61,20 @@ def signup():
                 error = "That email already has an account. Log in instead."
             else:
                 login_user(user)
-                return redirect(url_for("releases"))
+                return redirect(url_for("discover"))
     return render_template("signup.html", error=error), 400 if error else 200
 
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for("releases"))
+        return redirect(url_for("discover"))
     error = None
     if request.method == "POST":
         user = User.query.filter_by(email=request.form.get("email", "").strip().lower()).first()
         if user and check_password_hash(user.password_hash, request.form.get("password", "")):
             login_user(user)
-            return redirect(url_for("releases"))
+            return redirect(url_for("discover"))
         error = "Wrong email or password."
     return render_template("login.html", error=error), 401 if error else 200
 
@@ -84,7 +85,46 @@ def logout():
     return redirect(url_for("login"))
 
 
+# One line per tab: address, label, and a function that returns (rows, updated_at, ok)
+# in the format described in anilist.top_anime.
+DISCOVER_TABS = {
+    "anime": ("Top anime", anilist.top_anime),
+}
+
+
 @app.get("/")
+def discover():
+    tab = request.args.get("tab", "anime")
+    if tab not in DISCOVER_TABS:
+        abort(404)
+    return render_template("discover.html", tabs=DISCOVER_TABS, tab=tab, **top_list(*DISCOVER_TABS[tab][1]()))
+
+
+def top_list(rows, updated_at, ok):
+    """What _top_list.html needs to show a list."""
+    hours = int((datetime.now(timezone.utc) - updated_at).total_seconds() // 3600) if updated_at else None
+    owned = set()
+    if current_user.is_authenticated:
+        owned = {(e.source, e.external_id) for e in my_entries()}
+    return {"rows": rows, "hours": hours, "ok": ok, "owned": owned}
+
+
+@app.get("/top")
+def top():
+    return top_page("Top 50 anime", anilist.top_anime, anilist.anime_genres)
+
+
+def top_page(title, get_rows, get_genres):
+    # For movies later: add a route that calls this with that source's two functions.
+    genre = request.args.get("genre") or None
+    genres = get_genres()
+    # Only real genres, so made-up addresses can't fill the cache.
+    if genre and genres and genre not in genres:
+        abort(404)
+    return render_template("top.html", title=title, genre=genre, genres=genres, **top_list(*get_rows(genre)))
+
+
+@app.get("/releases")
 def releases():
     return render_template("releases.html")
 

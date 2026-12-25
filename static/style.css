@@ -124,7 +124,9 @@ nav a[aria-current] svg { stroke-width: 2.6; }
 
 .user strong { overflow-wrap: anywhere; }
 
-.logout {
+.account {
+  display: inline-flex;
+  align-items: center;
   height: 44px;
   margin-top: 4px;
   padding: 0 14px;
@@ -134,9 +136,10 @@ nav a[aria-current] svg { stroke-width: 2.6; }
   color: var(--muted);
   font-size: 15px;
   font-weight: 600;
+  text-decoration: none;
 }
 
-.logout:hover { background: var(--field); }
+.account:hover { background: var(--field); }
 
 /* Sign up and log in */
 .auth {
@@ -246,6 +249,33 @@ a.title-row:hover, label.title-row:hover { background: var(--bg); }
 
 .save { position: sticky; bottom: 0; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--surface); }
 .save .primary { margin: 0; }
+
+/* Tabs under a page title */
+h1:has(+ .tabs) { padding-bottom: 4px; border-bottom: 0; }
+.tabs { display: flex; border-bottom: 1px solid var(--line); }
+.tabs a { flex: 1; height: 52px; color: var(--muted); font-size: 16px; font-weight: 500; line-height: 52px; text-align: center; text-decoration: none; }
+.tabs span { display: inline-block; height: 52px; border-bottom: 4px solid transparent; }
+.tabs a[aria-current] { color: var(--ink); font-weight: 700; }
+.tabs a[aria-current] span { border-color: var(--violet); }
+.updated { margin: 0; padding: 12px 20px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+
+/* Filter chips */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.chips button { height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid #CFCADC; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; }
+.chips button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #FFFFFF; }
+
+/* Ranked rows with a score ring */
+.rank { flex-shrink: 0; width: 28px; font: 800 18px var(--heading); text-align: center; }
+.ring { position: relative; flex-shrink: 0; width: 56px; height: 56px; }
+.ring circle { fill: none; stroke: #ECE9F5; stroke-width: 6; }
+.ring .fill { stroke: var(--violet); stroke-linecap: round; }
+.ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 800 16px var(--heading); }
+.action { flex-shrink: 0; width: 122px; color: var(--muted); font-size: 14px; font-weight: 600; text-align: center; }
+
+@media (max-width: 560px) {
+  .ranked { flex-wrap: wrap; }
+  .action { width: 100%; padding-left: 102px; text-align: left; }
+}
 
 /* Phone: columns stack */
 @media (max-width: 796px) {

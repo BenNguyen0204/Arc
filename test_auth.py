@@ -27,7 +27,7 @@ class AuthTest(unittest.TestCase):
 
     def test_pages_need_login(self):
         client = app.test_client()
-        for path in ("/", "/library", "/profile"):
+        for path in ("/releases", "/library", "/profile"):
             response = self.call(client, "GET", path)
             self.assertEqual(response.status_code, 302)
             self.assertTrue(response.location.startswith("/login"))
@@ -38,17 +38,17 @@ class AuthTest(unittest.TestCase):
         user = User.query.one()
         self.assertEqual(user.email, "ana@example.com")
         self.assertNotIn(ANA["password"], user.password_hash)
-        for path in ("/", "/library", "/profile"):
+        for path in ("/releases", "/library", "/profile"):
             self.assertIn("Ana", self.call(client, "GET", path).text)
 
         self.call(client, "POST", "/logout")
-        self.assertEqual(self.call(client, "GET", "/").status_code, 302)
+        self.assertEqual(self.call(client, "GET", "/library").status_code, 302)
 
         wrong = {**ANA, "password": "wrong password"}
         self.assertEqual(self.call(client, "POST", "/login", data=wrong).status_code, 401)
-        self.assertEqual(self.call(client, "GET", "/").status_code, 302)
+        self.assertEqual(self.call(client, "GET", "/library").status_code, 302)
         self.assertEqual(self.call(client, "POST", "/login", data=ANA).location, "/")
-        self.assertEqual(self.call(client, "GET", "/").status_code, 200)
+        self.assertEqual(self.call(client, "GET", "/library").status_code, 200)
 
     def test_signup_rejects_bad_input(self):
         self.call(app.test_client(), "POST", "/signup", data=ANA)

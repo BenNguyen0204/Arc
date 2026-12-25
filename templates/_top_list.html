@@ -1,0 +1,32 @@
+{% from "_ring.html" import ring %}
+{% if hours is not none %}
+<p class="updated">Updated {{ "less than an hour" if hours == 0 else "1 hour" if hours == 1 else "%d hours"|format(hours) }} ago</p>
+{% endif %}
+{% if not ok %}
+<p class="error" role="alert">
+  {% if rows %}Couldn’t refresh the list, so this is the last saved copy.{% else %}Couldn’t load the list right now. Try again in a minute.{% endif %}
+</p>
+{% elif not rows %}
+<p class="empty">No titles here yet.</p>
+{% endif %}
+<ol class="titles">
+  {% for t in rows %}
+  <li class="title-row ranked">
+    <div class="rank">{{ loop.index }}</div>
+    <img src="{{ t.cover_url }}" alt="" loading="lazy">
+    <span>{{ t.title }}
+      <small>{% if t.year %}{{ t.year }} · {% endif %}{{ t.format }}</small>
+      <small>{{ t.genres|join(", ") }}</small></span>
+    {{ ring(t.score) }}
+    <div class="action">
+      {% if (t.source, t.external_id) in owned %}
+      In your library
+      {% else %}
+      <form method="post" action="{{ url_for('create_collection') }}">
+        <button name="external_id" value="{{ t.external_id }}" aria-label="Add {{ t.title }} to library">Add to library</button>
+      </form>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ol>
