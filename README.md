@@ -2,7 +2,7 @@
 
 A web app for tracking anime, manga and light novels, grouped by series, with your own ratings, reading progress and notes. Films, TV and books come later.
 
-**Status:** early development. You can browse the top 50 anime, overall or by genre, without an account, or sign up, search AniList, add series to your library and get recommendations by genre. Ratings, reading progress, notes, the Releases feed and Profile stats are not built yet.
+**Status:** early development. You can browse the top 50 anime, overall or by genre, without an account, or sign up, search AniList, add series to your library, sort and search it, and get recommendations by genre. Giving ratings, reading progress, notes, the Releases feed and Profile stats are not built yet.
 
 The full plan is in [docs/arcrequirements.md](docs/arcrequirements.md).
 
@@ -19,7 +19,7 @@ app/                 the web app
   models.py          the database tables
   anilist.py         AniList search and top lists, with caching
   templates/         HTML (names starting with _ are shared pieces)
-  static/            CSS
+  static/            CSS and JS
 tests/               automatic tests
 docs/                requirements and design
 create_tables.py     creates the database tables

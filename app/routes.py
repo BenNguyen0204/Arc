@@ -155,17 +155,72 @@ def releases():
     return render_template("releases.html")
 
 
-@app.get("/library")
-def library():
-    rows = (
-        db.session.query(Collection, db.func.count(Entry.id))
+# Entry types in the order pages show them.
+TYPES = {
+    "anime": "Anime", "tv": "TV series", "movie": "Films", "manga": "Manga", "novel": "Light novel", "book": "Books",
+}
+
+LIBRARY_TABS = {"all": "All", "anime": "Anime & manga", "western": "Films & books"}
+
+# AVG and COUNT skip empty ratings, so unrated entries never pull a score down.
+AVERAGE = db.func.avg(Entry.rating)
+ENTRY_COUNT = db.func.count(Entry.id)
+SORT_NAME = db.func.lower(db.case(
+    (Collection.name.ilike("the %"), db.func.substr(Collection.name, 5)), else_=Collection.name
+))
+
+# One line per sort: address, label, the note under the list, the order.
+LIBRARY_SORTS = {
+    "rating": ("Top rated", "Top rated first.", (AVERAGE.desc().nulls_last(), SORT_NAME)),
+    "name": ("A to Z", "Sorted by title.", (SORT_NAME,)),
+    "entries": ("Most entries", "Most entries first.", (ENTRY_COUNT.desc(), AVERAGE.desc().nulls_last(), SORT_NAME)),
+    "recent": ("Recent", "Newest first.", (Collection.created_at.desc(),)),
+}
+
+
+def my_series():
+    """Rows of (Collection, average or None, entry_count, rated_count)."""
+    return (
+        db.session.query(
+            Collection,
+            AVERAGE.label("average"),
+            ENTRY_COUNT.label("entry_count"),
+            db.func.count(Entry.rating).label("rated_count"),
+        )
         .outerjoin(Entry, db.and_(Entry.collection_id == Collection.id, Entry.deleted_at.is_(None)))
         .filter(Collection.user_id == current_user.id, Collection.deleted_at.is_(None))
         .group_by(Collection.id)
-        .order_by(Collection.created_at.desc())
-        .all()
     )
-    return render_template("library.html", rows=rows)
+
+
+@app.get("/library")
+def library():
+    tab = request.args.get("tab", "all")
+    sort = request.args.get("sort", "rating")
+    if tab not in LIBRARY_TABS or sort not in LIBRARY_SORTS:
+        abort(404)
+    _, sort_note, order = LIBRARY_SORTS[sort]
+    rows = my_series().order_by(*order, Collection.id.desc()).all()
+    counts = {key: sum(key in ("all", row.Collection.category) for row in rows) for key in LIBRARY_TABS}
+    held = {tuple(pair) for pair in my_entries().with_entities(Entry.collection_id, Entry.type).distinct()}
+    kinds = {
+        row.Collection.id: ", ".join(label for type, label in TYPES.items() if (row.Collection.id, type) in held)
+        for row in rows
+    }
+    return render_template(
+        "library.html", tabs=LIBRARY_TABS, tab=tab, counts=counts, sorts=LIBRARY_SORTS, sort=sort, sort_note=sort_note,
+        rows=[row for row in rows if tab in ("all", row.Collection.category)], kinds=kinds,
+        q=request.args.get("q", ""),
+        new_ids=set(),  # placeholder: ids of series with news, filled in once the Releases feed exists
+    )
+
+
+@app.get("/collections/<int:collection_id>")
+def series(collection_id):
+    row = my_series().filter(Collection.id == collection_id).first_or_404()
+    entries = my_entries().filter(Entry.collection_id == collection_id).order_by(Entry.id).all()
+    groups = [(label, [e for e in entries if e.type == type]) for type, label in TYPES.items()]
+    return render_template("series.html", row=row, groups=[group for group in groups if group[1]])
 
 
 def my_entries():

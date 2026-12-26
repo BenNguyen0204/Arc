@@ -1,13 +1,45 @@
 {% extends "base.html" %}
+{% from "_ring.html" import ring %}
 {% block title %}Library{% endblock %}
 {% block content %}
 <h1>Library</h1>
-{% for collection, entry_count in rows %}
-<a class="title-row" href="{{ url_for('pick_entries', collection_id=collection.id) }}">
-  <img src="{{ collection.cover_url }}" alt="" loading="lazy">
-  <span>{{ collection.name }}<small>{{ entry_count }} {{ "entry" if entry_count == 1 else "entries" }}</small></span>
+<div class="tabs">
+  {% for key, label in tabs.items() %}
+  <a class="keep-q" href="{{ url_for('library', tab=key, sort=sort, q=q or None) }}" {% if key == tab %}aria-current="page"{% endif %}><span>{{ label }} <small>{{ counts[key] }}</small></span></a>
+  {% endfor %}
+</div>
+<div class="chips">
+  <form class="search" role="search">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#615C73" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+    <input type="search" id="library-q" name="q" value="{{ q }}" aria-label="Search your library" placeholder="Search your library" maxlength="100" autocomplete="off">
+  </form>
+  <div class="sorts" role="group" aria-label="Sort">
+    {% for key, (label, _, _) in sorts.items() %}
+    <a class="keep-q" href="{{ url_for('library', tab=tab, sort=key, q=q or None) }}" {% if key == sort %}aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </div>
+</div>
+{% for row in rows %}
+{% set series = row.Collection %}
+<a class="title-row" href="{{ url_for('series', collection_id=series.id) }}" data-name="{{ series.name }}">
+  <img src="{{ series.cover_url }}" alt="" loading="lazy">
+  {{ ring(row.average, series.cover_color) }}
+  <span>{{ series.name }}{% if series.id in new_ids %} <mark>New</mark>{% endif %}
+    <small>{{ kinds[series.id] }}</small>
+    <small>{{ row.rated_count }} of {{ row.entry_count }} {{ "entry" if row.entry_count == 1 else "entries" }} rated</small></span>
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9A95AA" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
 </a>
 {% else %}
-<p class="empty">Your library is empty.</p>
+<p class="empty">{{ "Nothing in this tab yet." if counts.all else "Your library is empty." }}</p>
 {% endfor %}
+{% if rows %}
+<div class="no-match" id="no-match" role="status" hidden>
+  <p>No series here match “<span id="no-match-q"></span>”.</p>
+  <button type="button" id="clear-q">Clear search</button>
+</div>
+<p class="note">The ring fills with your average score out of 10. {{ sort_note }}</p>
+{% endif %}
+<script src="{{ url_for('static', filename='library.js') }}"></script>
 {% endblock %}

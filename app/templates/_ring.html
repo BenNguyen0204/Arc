@@ -1,10 +1,10 @@
-{# Score ring: fills in proportion to a score out of 10. #}
-{% macro ring(score) %}
-<div class="ring" role="img" aria-label="Score {{ '%.1f'|format(score) }} out of 10">
-  <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
+{# Score ring: fills in proportion to a score out of 10. No score shows a dash. Violet unless given a color. #}
+{% macro ring(score, color=None) %}
+<div class="ring" role="img" aria-label="{% if score is none %}Not rated yet{% else %}Score {{ '%.1f'|format(score) }} out of 10{% endif %}">
+  <svg viewBox="0 0 56 56" aria-hidden="true">
     <circle cx="28" cy="28" r="24"></circle>
-    <circle class="fill" cx="28" cy="28" r="24" pathLength="10" stroke-dasharray="{{ score }} 10" transform="rotate(-90 28 28)"></circle>
+    {% if score is not none %}<circle class="fill" cx="28" cy="28" r="24" pathLength="10" stroke-dasharray="{{ score }} 10" transform="rotate(-90 28 28)"{% if color %} style="stroke: {{ color }}"{% endif %}></circle>{% endif %}
   </svg>
-  <b aria-hidden="true">{{ '%.1f'|format(score) }}</b>
+  <b aria-hidden="true">{% if score is none %}–{% else %}{{ '%.1f'|format(score) }}{% endif %}</b>
 </div>
 {% endmacro %}
