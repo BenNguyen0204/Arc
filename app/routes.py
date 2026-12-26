@@ -166,6 +166,20 @@ TYPES = {
     "anime": "Anime", "tv": "TV series", "movie": "Films", "manga": "Manga", "novel": "Light novel", "book": "Books",
 }
 
+
+@app.template_filter()
+def short_title(title, type, series_name):
+    """The entry's title without the series name in front: "Season 4", or "The manga" if nothing is left."""
+    rest = title.removeprefix(series_name)
+    if not rest:
+        return "The " + {"tv": "TV series", "movie": "film", "novel": "light novel"}.get(type, type)
+    if rest == title or rest[0].isalnum():  # "Berserker" isn't part of "Berserk"
+        return title
+    rest = re.sub(r"^[\s:,]*([-–—]\s+)?", "", rest)
+    # "2 will be removed" would read as a count, so a bare number keeps the full title.
+    return rest if any(c.isalpha() for c in rest) else title
+
+
 LIBRARY_TABS = {"all": "All", "anime": "Anime & manga", "western": "Films & books"}
 
 # AVG and COUNT skip empty ratings, so unrated entries never pull a score down.

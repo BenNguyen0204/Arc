@@ -17,7 +17,7 @@
   {% set entry = owned.get(id) %}
   {% set total = t.latest_released if t.latest_released is not none else (entry.latest_released if entry else none) %}
   <label class="title-row">
-    <input type="checkbox" data-opens="panel-{{ id }}" {% if entry %}checked data-removes="remove-{{ entry.id }}" data-title="{{ t.title }}" {% if entry.collection_id == collection.id %}data-here{% endif %}{% else %}name="external_id" value="{{ id }}"{% endif %}>
+    <input type="checkbox" data-opens="panel-{{ id }}" {% if entry %}checked data-removes="remove-{{ entry.id }}" data-title="{{ t.title }}" {% if entry.collection_id == collection.id %}data-here="{{ t.title|short_title(type, collection.name) }}"{% endif %}{% else %}name="external_id" value="{{ id }}"{% endif %}>
     <img src="{{ t.cover_url }}" alt="" loading="lazy">
     <span>{{ t.title }}<small>
       {%- if t.released %}{{ t.year or "Date not announced" }}{% else %}Not released yet{% if t.start_date %} · {{ "Release" if type in ("manga", "novel") else "Air" }} date: {{ t.start_date }}{% endif %}{% endif %}

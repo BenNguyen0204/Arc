@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from app import anilist
 from app.models import Collection, Entry, User, db
+from app.routes import short_title
 from tests import app
 
 
@@ -216,11 +217,24 @@ class LibraryTest(unittest.TestCase):
     def removed_rows(self):
         return [Model.query.filter(Model.deleted_at.isnot(None)).count() for Model in (Collection, Entry)]
 
+    def test_short_title(self):
+        rezero = "Re:ZERO -Starting Life in Another World-"
+        for title, type, series, expected in (
+            (f"{rezero} Season 4", "anime", rezero, "Season 4"),
+            (rezero, "anime", "Re:ZERO", "-Starting Life in Another World-"),
+            ("Dune: Part Two", "movie", "Dune", "Part Two"),
+            ("Dune - Part Two", "movie", "Dune", "Part Two"),
+            ("Dune", "novel", "Dune", "The light novel"),
+            ("Overlord 2", "anime", "Overlord", "Overlord 2"),
+            ("Berserker", "manga", "Berserk", "Berserker"),
+            ("Tanya the Evil", "anime", "Dune", "Tanya the Evil"),
+        ):
+            self.assertEqual(short_title(title, type, series), expected)
+
     def test_remove_entry_and_undo(self):
         novel = Entry.query.filter_by(collection_id=self.apothecary, type="novel").one().id
         path = f"/collections/{self.apothecary}"
-        self.assertIn('data-remove-title="Remove The Apothecary Diaries novel from The Apothecary Diaries?"',
-                      self.call(self.ana, "GET", path).text)
+        self.assertIn('data-remove-title="novel"', self.call(self.ana, "GET", path).text)
         for _ in range(2):  # a double click must not fail
             self.assertEqual(self.call(self.ana, "POST", f"/entries/{novel}/delete").location, path)
         self.assertEqual(self.removed_rows(), [0, 1])
@@ -248,7 +262,7 @@ class LibraryTest(unittest.TestCase):
     def test_remove_series_and_undo(self):
         path = f"/collections/{self.dune}"
         page = self.call(self.ana, "GET", "/library").text
-        self.assertIn('data-remove-title="Remove Dune and its 3 entries from your library?"', page)
+        self.assertRegex(page, rf'data-remove-url="{path}/delete"\s+data-series="Dune"\s+data-entry-count="3"')
         self.assertIn("3 arcs", page)
         self.assertEqual(self.call(self.ana, "POST", f"{path}/delete").location, "/library")
         page = self.call(self.ana, "GET", "/library").text
@@ -264,9 +278,8 @@ class LibraryTest(unittest.TestCase):
         entry = Entry.query.filter_by(collection_id=self.berserk).one().id
         path = f"/collections/{self.berserk}"
         page = self.call(self.ana, "GET", path).text
-        self.assertIn("This is the last entry. Remove the whole series too?", page)
         self.assertIn(f'data-remove-series-url="{path}/delete"', page)
-        self.assertNotIn("last entry", self.call(self.ana, "GET", f"/collections/{self.dune}").text)
+        self.assertNotIn("data-remove-series-url", self.call(self.ana, "GET", f"/collections/{self.dune}").text)
         self.call(self.ana, "POST", f"/entries/{entry}/delete")  # keep the empty series
         self.assertIn("0 of 0 entries rated", self.call(self.ana, "GET", "/library").text)
         self.assertEqual(self.call(self.ana, "GET", path).status_code, 200)

@@ -1,17 +1,18 @@
 // Asks before removing. The server hides the item and the next page offers Undo.
 const confirmBox = document.getElementById("confirm");
 
-// choices is a list of [button label, what it does]. Cancel and Escape close the box and do nothing.
-// The browser moves focus into the box, and back to where it was when the box closes.
-function ask(title, detail, choices) {
+// text is a list of strings and elements. choices is a list of [button label, what it does]; the last one is red.
+// Cancel and Escape close the box and do nothing.
+// The browser moves focus to Cancel, and back to where it was when the box closes.
+function ask(title, text, note, choices) {
   document.getElementById("confirm-title").textContent = title;
-  document.getElementById("confirm-detail").textContent = detail;
+  document.getElementById("confirm-text").replaceChildren(...text);
+  document.getElementById("confirm-note").textContent = note;
   const buttons = confirmBox.querySelector("form");
   for (const old of buttons.querySelectorAll("[type=button]")) old.remove();
   for (const [label, run] of choices) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "danger";
     button.textContent = label;
     button.addEventListener("click", () => {
       confirmBox.close(); // so a double click can't send it twice
@@ -19,7 +20,14 @@ function ask(title, detail, choices) {
     });
     buttons.append(button);
   }
+  buttons.lastElementChild.className = "danger";
   confirmBox.showModal();
+}
+
+function bold(name) {
+  const element = document.createElement("strong");
+  element.textContent = name;
+  return element;
 }
 
 function post(url) {
@@ -33,12 +41,21 @@ function post(url) {
 for (const button of document.querySelectorAll("[data-remove-url]")) {
   button.addEventListener("click", () => {
     // Each address carries the id of the item this button belongs to.
-    const { removeUrl, removeSeriesUrl, removeTitle, removeDetail } = button.dataset;
-    const choices = removeSeriesUrl
-      ? [["Remove series", () => post(removeSeriesUrl)], ["Keep empty series", () => post(removeUrl)]]
-      : [["Remove", () => post(removeUrl)]];
+    const { removeUrl, removeSeriesUrl, removeTitle, series, entryCount } = button.dataset;
     closeMenus(); // first, so focus can come back to the "..." button
-    ask(removeTitle, removeDetail, choices);
+    if (!removeTitle) {
+      const entries = { 0: "", 1: " and its 1 entry" }[entryCount] ?? ` and its ${entryCount} entries`;
+      ask("Remove this series?", [bold(series), `${entries} will be removed from your library.`],
+        "Your ratings, progress and notes go too.", [["Remove series", () => post(removeUrl)]]);
+      return;
+    }
+    const text = [`${removeTitle} will be removed from `, bold(series), "."];
+    if (removeSeriesUrl) {
+      ask("Remove this entry?", text, "It’s the last entry in this series. Do you want to remove the series too?",
+        [["Keep empty series", () => post(removeUrl)], ["Remove series", () => post(removeSeriesUrl)]]);
+    } else {
+      ask("Remove this entry?", text, "Your rating, progress and notes go too.", [["Remove entry", () => post(removeUrl)]]);
+    }
   });
 }
 
@@ -81,9 +98,12 @@ checklist?.addEventListener("submit", (event) => {
   const here = removing.filter((box) => "here" in box.dataset); // the others belong to another series
   const adding = checklist.querySelector("[name=external_id]:checked");
   const last = !adding && here.length > 0 && here.length === Number(checklist.dataset.entryCount);
-  const what = removing.length === 1 ? removing[0].dataset.title : `${removing.length} entries`;
-  const from = here.length === removing.length ? checklist.dataset.series : "your library";
-  const names = removing.length === 1 ? "" : `${removing.map((box) => box.dataset.title).join(", ")}. `;
+  const one = removing.length === 1;
+  const allHere = here.length === removing.length;
+  const names = removing.map((box) => (allHere ? box.dataset.here : box.dataset.title));
+  const title = one ? "Remove this entry?" : `Remove ${removing.length} entries?`;
+  const text = [`${new Intl.ListFormat("en").format(names)} will be removed from `,
+    allHere ? bold(checklist.dataset.series) : "your library", "."];
   const save = () => {
     showSaving(checklist); // submit() doesn't send the event saving.js listens for
     checklist.submit();
@@ -93,12 +113,13 @@ checklist?.addEventListener("submit", (event) => {
       document.getElementById("remove-series").disabled = false;
       save();
     };
-    const question = here.length === 1 ? "This is the last entry." : "These are the last entries.";
-    ask(`Remove ${what} from ${from}?`, `${names}${question} Remove the whole series too?`, [
-      ["Remove series", removeSeries],
+    const question = here.length === 1 ? "It’s the last entry in this series." : "They’re the last entries in this series.";
+    ask(title, text, `${question} Do you want to remove the series too?`, [
       ["Keep empty series", save],
+      ["Remove series", removeSeries],
     ]);
   } else {
-    ask(`Remove ${what} from ${from}?`, `${names}Your ratings, progress and notes go too.`, [["Remove", save]]);
+    ask(title, text, `Your ${one ? "rating" : "ratings"}, progress and notes go too.`,
+      [[one ? "Remove entry" : "Remove entries", save]]);
   }
 });
