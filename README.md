@@ -23,9 +23,10 @@ app/                 the web app
   static/            CSS and JS
 tests/               automatic tests
 docs/                requirements and design
-create_tables.py     creates the database tables
+create_tables.py     creates missing database tables and columns; run it again after an update
 backfill_genres.py   saves genres for entries added before genres were stored
-update_released.py   saves how many episodes, chapters or volumes there are (finished series only)
+update_released.py   refreshes totals and release status from AniList
+fix_series.py        suggests better series names and merges, and applies them if you say yes
 ```
 
 ## Run it locally

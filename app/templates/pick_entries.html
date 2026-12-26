@@ -29,12 +29,12 @@
   <fieldset class="panel" id="panel-{{ id }}" data-controls aria-label="Your tracking for {{ t.title }}" {% if not entry %}hidden disabled{% endif %}>
     <div><span aria-hidden="true">Status</span>{{ status_select(t.title, statuses_for(type), entry.status if entry else default_status(type), "status_" ~ id) }}</div>
     <div><span aria-hidden="true">Rating</span>{{ rating_dots(t.title, entry.rating if entry else none, "rating_" ~ id) }}</div>
-    {% if type in units %}{{ progress_box(t.title, units[type], entry.progress if entry else 0, total, "progress_" ~ id) }}{% endif %}
+    {% if type in units %}{{ progress_box(t.title, units[type], entry.progress if entry else 0, total, entry.status if entry else "", t.release_status in ongoing, "progress_" ~ id) }}{% endif %}
   </fieldset>
   {% endfor %}
   {% endfor %}
   {% if titles|selectattr("chapters_out")|list %}<p class="note">Chapter counts for ongoing manga come from MangaDex.</p>{% endif %}
-  <div class="save"><button class="primary" type="submit">Save</button></div>
+  <div class="save"><button class="primary" type="submit" data-saving="Saving…">Save</button></div>
 </form>
 {{ confirm_box() }}
 <script src="{{ url_for('static', filename='controls.js') }}"></script>

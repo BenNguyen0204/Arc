@@ -23,7 +23,7 @@
       In your library
       {% else %}
       <form method="post" action="{{ url_for('create_collection') }}">
-        <button name="external_id" value="{{ t.external_id }}" aria-label="Add {{ t.title }} to library">Add to library</button>
+        <button name="external_id" value="{{ t.external_id }}" aria-label="Add {{ t.title }} to library" data-saving="Adding…">Add to library</button>
       </form>
       {% endif %}
     </div>

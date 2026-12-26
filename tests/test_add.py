@@ -4,7 +4,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from app import anilist
-from app.models import ApiCache, Collection, Entry, db
+from app.models import AnilistCache, ApiCache, Collection, Entry, db
 from tests import app
 
 from update_released import update
@@ -57,6 +57,11 @@ class AddTest(unittest.TestCase):
         with app.app_context():
             return client.open(path, method=method, **kwargs)
 
+    def clear_cache(self):
+        AnilistCache.query.delete()
+        ApiCache.query.delete()
+        db.session.commit()
+
     def add(self, client, external_id):
         return self.call(client, "POST", "/collections", data={"external_id": external_id})
 
@@ -94,17 +99,17 @@ class AddTest(unittest.TestCase):
             ("4", "novel", "Title 4", "https://img/4.jpg"),
         ])
         self.assertEqual([(e.unit, e.latest_released) for e in Entry.query.order_by(Entry.id)],
-                         [("episode", 12), (None, None), ("volume", 26)])
+                         [("episode", 12), ("episode", 1), ("volume", 26)])
         self.assertEqual([g.genre for g in Entry.query.first().genres], ["Action", "Drama"])
         self.assertIn("3 entries", self.call(self.ana, "GET", "/library").text)
 
     def test_update_released_keeps_known_totals(self):
         self.add(self.ana, 4)
         self.add(self.ana, 5)
-        released = [{"id": 4, "episodes": None, "chapters": 200, "volumes": 27}, {"id": 5, "episodes": None, "chapters": None, "volumes": None}]
-        self.fetch.side_effect = lambda *args, **kwargs: released
-        self.assertEqual(update(), (1, 2))
-        self.assertEqual({e.external_id: e.latest_released for e in Entry.query}, {"4": 27, "5": 100})
+        with (patch.dict(MEDIA[4], volumes=27, status="FINISHED"), patch.dict(MEDIA[5], chapters=None, status="RELEASING")):
+            self.assertEqual(update(), (2, 2))
+        self.assertEqual({e.external_id: (e.latest_released, e.release_status) for e in Entry.query},
+                         {"4": (27, "FINISHED"), "5": (100, "RELEASING")})
 
     def test_can_add_again_after_deleting_the_only_entry(self):
         path = self.add(self.ana, 1).location
@@ -140,9 +145,8 @@ class AddTest(unittest.TestCase):
 
     def test_checklist_without_a_total_allows_any_progress(self):
         path = self.add(self.ana, 1).location
-        with patch.dict(MEDIA[2], episodes=None):
-            db.session.query(ApiCache).delete()
-            db.session.commit()
+        with patch.dict(MEDIA[2], episodes=None, status="RELEASING"):
+            self.clear_cache()
             self.assertIn("ongoing", self.call(self.ana, "GET", path).text)
             self.call(self.ana, "POST", path, data={"external_id": "2", "progress_2": "1150"})
         self.assertEqual(Entry.query.filter_by(external_id="2").one().progress, 1150)
@@ -158,8 +162,7 @@ class AddTest(unittest.TestCase):
         path = self.add(self.ana, 5).location
         self.assertIn("2005 · 100 chapters out · In your library", self.call(self.ana, "GET", path).text)
         path = self.add(self.ana, 1).location
-        db.session.query(ApiCache).delete()
-        db.session.commit()
+        self.clear_cache()
         with (patch.dict(MEDIA[2], status="NOT_YET_RELEASED", startDate={"year": 2027, "month": 10, "day": None}),
               patch.dict(MEDIA[4], status="NOT_YET_RELEASED", startDate={"year": None, "month": None, "day": None})):
             page = self.call(self.ana, "GET", path).text

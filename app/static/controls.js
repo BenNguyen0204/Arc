@@ -34,7 +34,12 @@ function showControls(box) {
   status.className = status.value.toLowerCase();
 
   const input = control(box, "progress");
-  if (!input) return; // films have no progress
+  if (!input) return; // books have no progress yet
+  const watched = box.querySelector("[data-watched]");
+  if (watched) {
+    watched.checked = status.value === "Completed";
+    return;
+  }
   const { total, unit } = box.querySelector(".progress").dataset;
   const reached = Number(input.value);
   box.querySelector('[data-step="-1"]').disabled = reached <= 0;
@@ -48,6 +53,7 @@ function showControls(box) {
 }
 
 for (const box of document.querySelectorAll("[data-controls]")) {
+  const watched = box.querySelector("[data-watched]"); // only films and one-episode specials
   box.addEventListener("click", (event) => {
     const dot = event.target.closest(".dots button");
     if (dot) changeControl(box, "rating", control(box, "rating").value === dot.value ? "" : dot.value);
@@ -59,6 +65,13 @@ for (const box of document.querySelectorAll("[data-controls]")) {
     changeControl(box, "status", event.target.value);
     const total = box.querySelector(".progress")?.dataset.total;
     if (event.target.value === "Completed" && total) changeControl(box, "progress", total);
+    else if (watched && event.target.value !== "Completed") changeControl(box, "progress", "0");
+  });
+
+  watched?.addEventListener("change", () => {
+    const done = watched.checked; // read first: changing a value redraws the checkbox
+    changeControl(box, "progress", done ? "1" : "0");
+    changeControl(box, "status", done ? "Completed" : "Plan to watch");
   });
 
   const input = control(box, "progress");

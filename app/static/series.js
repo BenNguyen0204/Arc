@@ -70,3 +70,35 @@ for (const row of document.querySelectorAll("[data-save]")) {
   addEventListener("beforeunload", sendWaiting);
   addEventListener("pagehide", sendWaiting);
 }
+
+// Rename: swaps the title for a text box.
+const rename = document.getElementById("rename");
+const renameForm = document.getElementById("rename-form");
+function showRename(open) {
+  renameForm.hidden = !open;
+  document.getElementById("series-name").hidden = open;
+  rename.hidden = open;
+  if (open) renameForm.elements.name.select();
+  else {
+    renameForm.reset();
+    rename.focus();
+  }
+}
+rename.addEventListener("click", () => showRename(true));
+document.getElementById("rename-cancel").addEventListener("click", () => showRename(false));
+renameForm.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") showRename(false);
+});
+
+// Change poster, and Move to another series
+for (const button of document.querySelectorAll("[data-dialog]")) {
+  button.addEventListener("click", () => {
+    const dialog = document.getElementById(button.dataset.dialog);
+    if (button.dataset.moveUrl) {
+      // The address carries the id of the entry this button belongs to.
+      dialog.querySelector("form").action = button.dataset.moveUrl;
+      document.getElementById("move-title").textContent = `Move ${button.dataset.moveTitle} to another series`;
+    }
+    dialog.showModal();
+  });
+}

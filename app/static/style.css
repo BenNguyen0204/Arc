@@ -250,6 +250,7 @@ a.title-row:hover, label.title-row:hover { background: var(--bg); }
 
 .save { position: sticky; bottom: 0; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--surface); }
 .save .primary { margin: 0; }
+button[data-saving]:disabled { opacity: 0.6; cursor: progress; }
 
 /* Tabs under a page title */
 h1:has(+ .tabs) { padding-bottom: 4px; border-bottom: 0; }
@@ -293,10 +294,15 @@ mark { padding: 2px 8px; border-radius: 999px; background: #FF6B4A; color: var(-
 .series-bar strong { font-size: 18px; overflow-wrap: anywhere; }
 .series-bar small { display: block; color: var(--muted); font-size: 14px; }
 .series-head { display: flex; flex-wrap: wrap; gap: 20px; padding: 20px; border-bottom: 1px solid var(--line); }
-.series-head > img { width: 132px; aspect-ratio: 2 / 3; border-radius: 12px; object-fit: cover; background: var(--field); }
+.series-head > img { align-self: flex-start; width: 132px; aspect-ratio: 2 / 3; border-radius: 12px; object-fit: cover; background: var(--field); }
 .series-head > div { flex: 1 1 260px; min-width: 0; }
 .series-head h1 { padding: 0; border: 0; font-size: 34px; line-height: 1.05; overflow-wrap: anywhere; }
 .series-head p { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+.series-edit { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.series-edit button, #rename-cancel { height: 44px; padding: 0 14px; border: 1px solid #CFCADC; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; }
+#rename-form { display: flex; flex-wrap: wrap; gap: 8px; }
+#rename-form input { flex: 1 1 100%; min-width: 0; height: 48px; padding: 0 14px; border: 1px solid #9A95AA; border-radius: 12px; background: var(--surface); color: var(--ink); font: 800 20px var(--heading); }
+#rename-form .primary { width: auto; height: 44px; margin: 0; padding: 0 18px; font-size: 14px; }
 .series-score { display: flex; align-items: center; gap: 14px; margin-top: 16px; font-size: 15px; line-height: 1.45; }
 .series-score .ring { width: 88px; height: 88px; }
 .series-score .ring b { font-size: 26px; }
@@ -326,8 +332,10 @@ select[data-field] option { color: var(--ink); }
 .progress button { width: 44px; height: 44px; padding: 0; border: 1px solid #CFCADC; border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 18px; font-weight: 600; }
 .progress button:disabled { opacity: 0.4; }
 .stepper { display: flex; gap: 8px; }
-.progress input { width: 84px; height: 44px; padding: 0 8px; border: 1px solid #9A95AA; border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 16px; font-weight: 700; text-align: center; appearance: textfield; }
+.progress input[type="number"] { width: 84px; height: 44px; padding: 0 8px; border: 1px solid #9A95AA; border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 16px; font-weight: 700; text-align: center; appearance: textfield; }
 .progress input::-webkit-inner-spin-button { appearance: none; }
+.watched { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); font-size: 15px; font-weight: 600; cursor: pointer; }
+.watched input { width: 24px; height: 24px; margin: 0; accent-color: var(--violet); }
 .progress mark { padding: 3px 10px; font-size: 13px; font-weight: 700; }
 .note-box { flex: 1 1 100%; margin-top: 10px; }
 .note-box textarea { display: block; width: 100%; padding: 10px 14px; border: 1px solid #9A95AA; border-radius: 14px; background: #F8F7FC; color: var(--ink); font: 400 14px/1.5 Figtree, system-ui, sans-serif; resize: vertical; }
@@ -362,6 +370,14 @@ dialog p { margin: 8px 0 20px; color: var(--muted); font-size: 15px; }
 dialog form { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 dialog button { height: 44px; padding: 0 18px; border: 1px solid #CFCADC; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 15px; font-weight: 700; }
 dialog .danger { border-color: #B3261E; background: #B3261E; color: #FFFFFF; }
+dialog label { flex: 1 1 100%; color: var(--muted); font-size: 14px; }
+dialog select { display: block; width: 100%; height: 46px; margin: 6px 0 12px; padding: 0 12px; border: 1px solid #9A95AA; border-radius: 12px; background: var(--surface); color: var(--ink); font: 400 16px Figtree, system-ui, sans-serif; }
+#move-dialog h2 { margin-bottom: 16px; }
+dialog .primary { width: auto; height: 44px; margin: 0; border-color: var(--violet); background: var(--violet); color: #FFFFFF; }
+.posters { display: grid; flex: 1 1 100%; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; max-height: 50vh; margin-bottom: 8px; padding: 4px; overflow-y: auto; }
+.posters button { height: auto; padding: 0; border: 0; border-radius: 8px; background: transparent; }
+.posters img { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 8px; object-fit: cover; background: var(--field); }
+.posters button:hover img { outline: 3px solid var(--violet); }
 .toast { position: fixed; bottom: 20px; left: 50%; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 40px); padding: 8px 8px 8px 20px; border-radius: 18px; background: var(--ink); color: #FFFFFF; font-size: 15px; transform: translateX(-50%); animation: toast-gone 0s 5s forwards; }
 .toast:hover, .toast:focus-within { animation-play-state: paused; } /* don't vanish while someone is reaching for Undo */
 .toast span { overflow-wrap: anywhere; }

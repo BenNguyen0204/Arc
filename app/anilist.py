@@ -1,27 +1,33 @@
 """AniList search. Everything here returns titles in one shared format:
 source, external_id, title, type, year, cover_url, cover_color, genres, latest_released,
-released (False if it isn't out yet), start_date (text such as "Oct 2027", or None)."""
+release_status (AniList's status, such as RELEASING), released (False if it isn't out yet),
+start_date (text such as "Oct 2027", or None)."""
 import json
 import time
 from datetime import datetime, timedelta, timezone
 from http.client import HTTPException
 from urllib.request import Request, urlopen
 
+from flask import g
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.exc import IntegrityError
 
-from app.models import ApiCache, db
+from app.models import ONGOING, AnilistCache, ApiCache, db
 
 MAX_AGE = timedelta(days=1)
+FINISHED_AGE = timedelta(days=7)  # for titles that aren't releasing or still to come
 FIELDS = "id type format status isAdult startDate { year month day } title { romaji english } coverImage { large color } genres episodes chapters volumes"
 SEARCH = """query ($search: String) { Page(perPage: 30) {
   media(search: $search, isAdult: false, sort: SEARCH_MATCH) { %s } } }""" % FIELDS
+# The title, its neighbours, and the ids of their neighbours. One level deeper is useless: AniList then
+# answers with empty lists of links, which would look like "has no links".
 RELATED = """query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, isAdult: false) { %s
-  relations { edges { relationType(version: 2) node { id } } } } } }""" % FIELDS
+  relations { edges { relationType(version: 2) node { %s
+    relations { edges { relationType(version: 2) node { id } } } } } } } } }""" % (FIELDS, FIELDS)
 PAGE_SIZE = 50  # the most AniList allows
 TOP_ANIME = """query ($popularity: Int, $genres: [String], $page: Int) { Page(page: $page, perPage: 50) {
   media(type: ANIME, sort: SCORE_DESC, popularity_greater: $popularity, isAdult: false, genre_in: $genres) {
     %s averageScore } } }""" % FIELDS
-RELEASED_BY_ID = "query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id episodes chapters volumes } } }"
 # The AniList field that holds the total for each type. AniList leaves it empty while a series is ongoing.
 TOTALS = {"anime": "episodes", "manga": "chapters", "novel": "volumes"}
 GENRES_BY_ID = "query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id genres } } }"
@@ -29,6 +35,10 @@ MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 FORMATS = {"TV_SHORT": "TV short", "MOVIE": "Movie", "SPECIAL": "Special"}
 # Same story only: spin-offs, side stories, recaps, CHARACTER and OTHER links are left out.
 SAME_SERIES = {"PREQUEL", "SEQUEL", "SOURCE", "ADAPTATION"}
+# Links towards the main story. AniList uses PARENT on a side story, spin-off or recap to point at the main one.
+UPWARD = {"PREQUEL", "PARENT", "SOURCE"}
+UNRELATED = {"CHARACTER", "OTHER"}
+MAIN_FORMATS = {"TV", "MANGA", "NOVEL"}
 
 
 class AniListError(Exception):
@@ -40,10 +50,64 @@ def search(text):
     return _cached(f"search:v2:{text}", lambda: [_title(m) for m in _fetch(SEARCH, search=text) if _is_entry(m)])
 
 
-def series(external_id):
-    """The title itself plus its seasons, manga and light novels, oldest first."""
-    # v5: lists saved before titles had released and start_date must not be reused.
-    return _cached(f"series:v5:{external_id}", lambda: _find_series(int(external_id)))
+def titles(external_ids, fresh=False):
+    """The titles with these ids. Ones AniList doesn't have are left out. fresh skips the saved copies."""
+    return [_title(media) for media in _lookup([int(id) for id in external_ids], fresh).values() if _is_entry(media)]
+
+
+def nearest(external_id, owned):
+    """Ids from `owned` linked to this title, or else to the closest title above it.
+
+    Stops at the first match, so a new season of a series you have never walks to the root.
+    """
+    for media_found in _upward(external_id):
+        linked = {str(id) for id in _linked(media_found, set(), lambda type: type not in UNRELATED)}
+        if linked & owned:
+            return linked & owned
+    return set()
+
+
+def _upward(external_id):
+    """Yields the title, then what each hop towards the main story finds, for at most 6 hops."""
+    seen, step = {int(external_id)}, [int(external_id)]
+    for _ in range(7):  # the title itself, then 6 hops
+        if not step:
+            return
+        media_found = list(_lookup(step[:PAGE_SIZE]).values())
+        yield media_found
+        step = _linked(media_found, seen, lambda type: type in UPWARD)
+
+
+def franchise_root(external_id):
+    """The title a series should be named after, such as One Piece for ONE PIECE FAN LETTER. None if not found.
+
+    Follows links upward for at most 6 hops, then takes the earliest TV series, manga or light novel.
+    """
+    found = [media for media_found in _upward(external_id) for media in media_found if _is_entry(media)]
+    main = [media for media in found if media["format"] in MAIN_FORMATS] or found
+    return _title(min(main, key=_start)) if main else None
+
+
+def related_ids(external_id):
+    """Ids of everything in the same franchise as this root, side stories and spin-offs included."""
+    ids = {int(title["external_id"]) for title in _find_series(int(external_id))}
+    _linked(_lookup(list(ids)).values(), ids, lambda type: type not in UNRELATED)
+    return {str(id) for id in ids}
+
+
+def checklist(external_ids):
+    """Everything you could track in a series that holds these titles, oldest first."""
+    return _cached("checklist:" + ",".join(sorted(external_ids)), lambda: _find_checklist(external_ids))
+
+
+def _find_checklist(external_ids):
+    try:
+        found = {title["external_id"]: title for title in titles(external_ids)}
+        for root_id in {franchise_root(id)["external_id"] for id in found}:
+            found.update({title["external_id"]: title for title in _find_series(int(root_id))})
+    finally:
+        save_lookups()
+    return sorted(found.values(), key=lambda t: t["year"] or 9999)
 
 
 def top_anime(genre=None):
@@ -82,14 +146,6 @@ def genres_by_id(external_ids):
     return {
         str(media["id"]): media["genres"]
         for media in _fetch(GENRES_BY_ID, ids=[int(i) for i in external_ids])
-    }
-
-
-def released_by_id(external_ids):
-    """{external_id: {"anime": episodes, "manga": chapters, "novel": volumes}}. For update_released.py."""
-    return {
-        str(media["id"]): {type: media[field] for type, field in TOTALS.items()}
-        for media in _fetch(RELEASED_BY_ID, ids=[int(i) for i in external_ids])
     }
 
 
@@ -142,22 +198,93 @@ def _cached_half_day(key, load):
 
 
 def _find_series(first_id):
+    """The title itself plus its seasons, manga and light novels, oldest first."""
     # A title only links to its direct neighbours, so follow the links step by step.
-    seen, step, titles = {first_id}, [first_id], []
+    seen, step, found = {first_id}, [first_id], []
     # shortcut: at most 8 steps of 50 titles, raise if a very long series comes back incomplete
     for _ in range(8):
         if not step:
             break
-        linked = []
-        for media in _fetch(RELATED, ids=step[:50]):
-            if _is_entry(media):
-                titles.append(_title(media))
-            for edge in media["relations"]["edges"]:
-                if edge["relationType"] in SAME_SERIES and edge["node"]["id"] not in seen:
-                    seen.add(edge["node"]["id"])
-                    linked.append(edge["node"]["id"])
-        step = linked
-    return sorted(titles, key=lambda t: t["year"] or 9999)
+        media_found = list(_lookup(step[:PAGE_SIZE]).values())
+        found += [_title(media) for media in media_found if _is_entry(media)]
+        step = _linked(media_found, seen, lambda type: type in SAME_SERIES)
+    return sorted(found, key=lambda t: t["year"] or 9999)
+
+
+def _linked(media_found, seen, wanted):
+    """Ids these titles link to that aren't in `seen` yet. Adds them to `seen`."""
+    linked = []
+    for media in media_found:
+        for edge in media["relations"]["edges"]:
+            if wanted(edge["relationType"]) and edge["node"]["id"] not in seen:
+                seen.add(edge["node"]["id"])
+                linked.append(edge["node"]["id"])
+    return linked
+
+
+def _lookup(ids, fresh=False):
+    """{id: AniList data with links}. Ids AniList doesn't show are left out.
+
+    Looks in this request's memory, then in the database, then asks AniList, whose answer also brings the
+    direct neighbours. "Not found" is remembered too. Call save_lookups() afterwards to keep the answers.
+    """
+    known = g.setdefault("anilist_known", {})
+    unsaved = g.setdefault("anilist_unsaved", {})
+    missing = [id for id in ids if fresh or id not in known]
+    old = {}
+    if missing:
+        now = datetime.now(timezone.utc)
+        for row in AnilistCache.query.filter(AnilistCache.anilist_id.in_(missing)):
+            max_age = MAX_AGE if row.data.get("status") in ONGOING else FINISHED_AGE
+            is_new = row.fetched_at.replace(tzinfo=timezone.utc) > now - max_age and not fresh
+            (known if is_new else old)[row.anilist_id] = row.data
+        missing = [id for id in missing if fresh or id not in known]
+    while missing:
+        batch, missing = missing[:PAGE_SIZE], missing[PAGE_SIZE:]
+        try:
+            fetched = _fetch(RELATED, ids=batch)
+        except AniListError:
+            if not all(id in old for id in batch):
+                raise
+            known.update({id: old[id] for id in batch})  # old data beats an error page
+            continue
+        neighbours = [edge["node"] for media in fetched for edge in media["relations"]["edges"]]
+        fetched = [m for m in neighbours if "relations" in m and not m["isAdult"]] + fetched
+        new = {id: {"id": id, "hidden": True} for id in batch} | {media["id"]: _short(media) for media in fetched}
+        known.update(new)
+        unsaved.update(new)
+        missing = [id for id in missing if id not in new]  # may have come along as a neighbour
+    return {id: known[id] for id in ids if "hidden" not in known[id]}
+
+
+def save_lookups():
+    """Saves this request's AniList answers, and commits. Everything goes in one statement, because the
+    database is far away: one trip per title took most of the time of adding something."""
+    unsaved = g.get("anilist_unsaved")
+    if not unsaved:
+        return
+    now = datetime.now(timezone.utc)
+    dialect = {"postgresql": postgresql, "sqlite": sqlite}[db.engine.dialect.name]  # sqlite is for the tests
+    # Sorted, so two requests saving the same titles can't lock each other out.
+    insert = dialect.insert(AnilistCache).values(
+        [{"anilist_id": id, "data": unsaved[id], "fetched_at": now} for id in sorted(unsaved)]
+    )
+    db.session.execute(insert.on_conflict_do_update(
+        index_elements=["anilist_id"], set_={"data": insert.excluded.data, "fetched_at": insert.excluded.fetched_at}
+    ))
+    db.session.commit()
+    unsaved.clear()
+
+
+def _short(media):
+    """Keeps only the ids of linked titles."""
+    edges = [{"relationType": e["relationType"], "node": {"id": e["node"]["id"]}} for e in media["relations"]["edges"]]
+    return {**media, "relations": {"edges": edges}}
+
+
+def _start(media):
+    date = media["startDate"]
+    return date["year"] or 9999, date.get("month") or 13, date.get("day") or 32
 
 
 def _is_entry(media):
@@ -180,7 +307,8 @@ def _title(media):
         "cover_url": media["coverImage"]["large"],
         "cover_color": media["coverImage"]["color"],
         "genres": media["genres"],
-        "latest_released": media.get(TOTALS.get(kind)),
+        "latest_released": 1 if kind == "movie" else media.get(TOTALS.get(kind)),
+        "release_status": media.get("status"),
         "released": media.get("status") != "NOT_YET_RELEASED",
         "start_date": _date_text(media["startDate"]),
     }

@@ -16,7 +16,7 @@
     <img src="{{ t.cover_url }}" alt="" loading="lazy">
     <span>{{ t.title }}<small>{{ {"anime": "Anime", "movie": "Film", "manga": "Manga", "novel": "Light novel"}[t.type] }}{% if t.year %} · {{ t.year }}{% endif %}</small></span>
     <form method="post" action="{{ url_for('create_collection') }}">
-      <button name="external_id" value="{{ t.external_id }}" aria-label="Add {{ t.title }} to library">Add to library</button>
+      <button name="external_id" value="{{ t.external_id }}" aria-label="Add {{ t.title }} to library" data-saving="Adding…">Add to library</button>
     </form>
   </li>
   {% endfor %}

@@ -1,4 +1,5 @@
 import re
+from collections import Counter
 from datetime import datetime, timezone
 
 from flask import abort, flash, make_response, redirect, render_template, request, url_for
@@ -7,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import anilist, app, mangadex
-from app.models import UNITS, Collection, Entry, EntryGenre, User, db
+from app.models import ONGOING, UNITS, Collection, Entry, EntryGenre, User, db
 
 
 @app.route("/signup", methods=["GET", "POST"])
@@ -227,7 +228,10 @@ def series(collection_id):
     groups = [(type, label, [e for e in entries if e.type == type]) for type, label in TYPES.items()]
     return fresh_page(
         "series.html", row=row, groups=[group for group in groups if group[2]], statuses_for=statuses_for,
-        note_length=NOTE_LENGTH,
+        note_length=NOTE_LENGTH, ongoing=ONGOING,
+        other_series=Collection.query.filter(
+            Collection.user_id == current_user.id, Collection.deleted_at.is_(None), Collection.id != collection_id
+        ).order_by(SORT_NAME).all(),
     )
 
 
@@ -259,7 +263,7 @@ def apply_changes(entry, values):
         if not entry.unit or not re.fullmatch(r"\d{1,5}", progress):
             abort(400)
         # Counting down must still work if progress is somehow past the latest release.
-        if entry.latest_released is not None and int(progress) > max(entry.latest_released, entry.progress or 0):
+        if entry.total is not None and int(progress) > max(entry.total, entry.progress or 0):
             abort(400)
         entry.progress = int(progress)
     if note is not None:
@@ -282,6 +286,62 @@ def update_entry(entry_id):
     collection_id = entry.collection_id
     db.session.commit()
     return render_template("_series_score.html", row=my_series().filter(Collection.id == collection_id).one())
+
+
+def active_collection(collection_id):
+    return Collection.query.filter_by(
+        id=collection_id, user_id=current_user.id, deleted_at=None
+    ).first_or_404()
+
+
+@app.post("/collections/<int:collection_id>/rename")
+def rename_series(collection_id):
+    collection = active_collection(collection_id)
+    name = " ".join(request.form.get("name", "").split())
+    if not 0 < len(name) <= 200:
+        abort(400)
+    collection.name = name
+    db.session.commit()
+    flash("Saved", "saved")
+    return redirect(url_for("series", collection_id=collection_id))
+
+
+@app.post("/collections/<int:collection_id>/poster")
+def change_poster(collection_id):
+    collection = active_collection(collection_id)
+    entry = my_entries().filter(
+        Entry.collection_id == collection_id, Entry.id == request.form.get("entry_id", type=int)
+    ).first_or_404()
+    cover_url = entry.cover_url
+    try:
+        title = next(iter(anilist.titles([entry.external_id])), None) if entry.source == "anilist" else None
+    except anilist.AniListError:
+        title = None
+    collection.cover_url = cover_url
+    collection.cover_color = title["cover_color"] if title else None  # the ring is violet without a colour
+    db.session.commit()
+    flash("Saved", "saved")
+    return redirect(url_for("series", collection_id=collection_id))
+
+
+@app.post("/entries/<int:entry_id>/move")
+def move_entry(entry_id):
+    """Moves an entry to the series in the form, or to a new one named after it."""
+    entry = my_entries().filter(Entry.id == entry_id).first_or_404()
+    if request.form.get("collection_id") == "new":
+        target = Collection(
+            user_id=current_user.id, name=entry.title, category=own_collection(entry.collection_id).category,
+            cover_url=entry.cover_url,
+        )
+        db.session.add(target)
+        db.session.flush()
+    else:
+        target = active_collection(request.form.get("collection_id", type=int))
+    entry.collection_id = target.id
+    target_id, name = target.id, target.name
+    db.session.commit()
+    flash(f"Moved to {name}", "saved")
+    return redirect(url_for("series", collection_id=target_id))
 
 
 # Both of these also find removed rows, so a double click on Remove is harmless and Undo works.
@@ -348,14 +408,20 @@ def my_entries():
     )
 
 
+def my_anilist_ids():
+    """{AniList id: id of the series it is in}, oldest first."""
+    rows = my_entries().filter(Entry.source == "anilist").order_by(Entry.id)
+    return {id: collection_id for id, collection_id in rows.with_entities(Entry.external_id, Entry.collection_id)}
+
+
 def lock_user():
     # Makes a double click wait its turn, so it can't add the same title twice.
     User.query.filter_by(id=current_user.id).with_for_update().one()
 
 
-def new_entry(collection, title):
+def new_entry(collection_id, title):
     return Entry(
-        collection_id=collection.id,
+        collection_id=collection_id,
         source=title["source"],
         external_id=title["external_id"],
         type=title["type"],
@@ -364,6 +430,7 @@ def new_entry(collection, title):
         status=default_status(title["type"]),
         progress_unit=UNITS.get(title["type"]),
         latest_released=title["latest_released"],
+        release_status=title["release_status"],
         genres=[EntryGenre(genre=genre) for genre in title["genres"]],
     )
 
@@ -385,46 +452,56 @@ def create_collection():
     external_id = request.form.get("external_id", type=int)
     if external_id is None or not 0 < external_id < 2**31:
         abort(400)
+    owned = my_anilist_ids()
+    if str(external_id) in owned:
+        return redirect(url_for("pick_entries", collection_id=owned[str(external_id)]))
     try:
-        titles = anilist.series(external_id)
+        title = next(iter(anilist.titles([external_id])), None)
+        if title is None:
+            abort(404)
+        # First the quick check: is something you already have close to it? Only if not, find the root.
+        related, root = anilist.nearest(external_id, owned.keys()), None
+        if not related:
+            root = anilist.franchise_root(external_id)
+            related = anilist.related_ids(root["external_id"])
     except anilist.AniListError:
         error = "AniList isn't answering right now, so nothing was added. Try again in a minute."
         return render_template("add.html", q="", results=[], error=error), 502
-    title = next((t for t in titles if t["external_id"] == str(external_id)), None)
-    if title is None:
-        abort(404)
+    finally:
+        anilist.save_lookups()  # after an error too, so a second try has less to fetch
     lock_user()
-    entry = my_entries().filter(Entry.source == "anilist", Entry.external_id == title["external_id"]).first()
-    if entry:
-        collection_id = entry.collection_id
-    else:
-        collection = Collection(
-            user_id=current_user.id,
-            name=title["title"],
-            category="anime",
-            cover_url=title["cover_url"],
-            cover_color=title["cover_color"],
-        )
-        db.session.add(collection)
-        db.session.flush()  # gives the collection its id
-        db.session.add(new_entry(collection, title))
-        collection_id = collection.id
+    owned |= my_anilist_ids()  # again, because a double click may just have added it
+    collection_id = owned.get(title["external_id"])
+    if collection_id is None:
+        # A series that already holds part of this franchise gets the new entry; the best match wins.
+        matches = Counter(owned[id] for id in owned if id in related)
+        if matches:
+            collection_id = matches.most_common(1)[0][0]
+        else:
+            collection = Collection(
+                user_id=current_user.id,
+                name=root["title"],
+                category="anime",
+                cover_url=root["cover_url"],
+                cover_color=root["cover_color"],
+            )
+            db.session.add(collection)
+            db.session.flush()  # gives the collection its id
+            collection_id = collection.id
+        db.session.add(new_entry(collection_id, title))
     db.session.commit()
     return redirect(url_for("pick_entries", collection_id=collection_id))
 
 
 @app.route("/collections/<int:collection_id>/add", methods=["GET", "POST"])
 def pick_entries(collection_id):
-    collection = Collection.query.filter_by(
-        id=collection_id, user_id=current_user.id, deleted_at=None
-    ).first_or_404()
-    # Removed entries count here, so you can still add to a series after removing everything in it.
-    first = Entry.query.filter_by(
-        collection_id=collection.id, source="anilist"
-    ).order_by(Entry.id).first_or_404()
+    collection = active_collection(collection_id)
+    entries = Entry.query.filter_by(collection_id=collection.id, source="anilist").order_by(Entry.id).all()
+    # With nothing left, use the removed entries, so you can still add to an empty series.
+    ids = [e.external_id for e in entries if e.deleted_at is None] or [e.external_id for e in entries]
     titles, error = [], None
     try:
-        titles = anilist.series(first.external_id)
+        titles = anilist.checklist(ids)
     except anilist.AniListError:
         error = "AniList isn't answering right now. Reload this page in a minute."
     if request.method == "POST" and not error:
@@ -443,10 +520,12 @@ def pick_entries(collection_id):
             if entry is None:
                 if id not in picked:
                     continue
-                entry = new_entry(collection, title)
+                entry = new_entry(collection.id, title)
                 db.session.add(entry)
-            elif title["latest_released"] is not None:
-                entry.latest_released = title["latest_released"]
+            else:
+                entry.release_status = title["release_status"]
+                if title["latest_released"] is not None:
+                    entry.latest_released = title["latest_released"]
             with db.session.no_autoflush:  # nothing is written until every item has been checked
                 apply_changes(entry, {field: request.form.get(f"{field}_{id}") for field in FIELDS})
         if removing:
@@ -461,7 +540,7 @@ def pick_entries(collection_id):
         return redirect(url_for("library"))
     return fresh_page(
         "pick_entries.html", collection=collection, titles=titles, owned=owned, error=error,
-        statuses_for=statuses_for, default_status=default_status, units=UNITS,
+        statuses_for=statuses_for, default_status=default_status, units=UNITS, ongoing=ONGOING,
         entry_count=my_entries().filter(Entry.collection_id == collection.id).count(),
     ), 502 if error else 200
 

@@ -13,8 +13,17 @@
 <div class="series-head">
   <img src="{{ series.cover_url }}" alt="">
   <div>
-    <h1>{{ series.name }}</h1>
+    <h1 id="series-name">{{ series.name }}</h1>
+    <form id="rename-form" method="post" action="{{ url_for('rename_series', collection_id=series.id) }}" autocomplete="off" hidden>
+      <input name="name" value="{{ series.name }}" aria-label="Series name" maxlength="200" required>
+      <button class="primary">Save</button>
+      <button type="button" id="rename-cancel">Cancel</button>
+    </form>
     <p>{{ groups|map(attribute=1)|join(", ") }}</p>
+    <div class="series-edit">
+      <button type="button" id="rename">Rename series</button>
+      {% if groups %}<button type="button" data-dialog="poster-dialog">Change poster</button>{% endif %}
+    </div>
     <div class="series-score" id="series-score" aria-live="polite">
       {% include "_series_score.html" %}
     </div>
@@ -30,6 +39,9 @@
       <div class="entry-title">
         <strong>{{ entry.title }}</strong>
         {{ status_select(entry.title, statuses_for(entry.type), entry.status) }}
+        <button type="button" class="delete" data-dialog="move-dialog" data-move-url="{{ url_for('move_entry', entry_id=entry.id) }}" data-move-title="{{ entry.title }}" aria-label="Move {{ entry.title }} to another series" title="Move to another series">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3zM9 13.5h6M12.5 11l2.5 2.5-2.5 2.5"></path></svg>
+        </button>
         <button type="button" class="delete" {{ remove_entry_data(entry, series, row.entry_count) }} aria-label="Remove {{ entry.title }}">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>
         </button>
@@ -37,7 +49,7 @@
       {{ rating_dots(entry.title, entry.rating) }}
       <p class="save-error" role="alert" hidden>Couldn’t save that. Check your connection, or reload the page and try again.</p>
       {% if entry.unit %}
-      {{ progress_box(entry.title, entry.unit, entry.progress, entry.latest_released, badge=entry.type in ("manga", "novel")) }}
+      {{ progress_box(entry.title, entry.unit, entry.progress, entry.total, entry.status, entry.release_status in ongoing, badge=entry.type in ("manga", "novel")) }}
       {% endif %}
       <div class="note-box">
         <textarea rows="2" maxlength="{{ note_length }}" aria-label="Notes for {{ entry.title }}" placeholder="Add a note" autocomplete="off">
@@ -52,6 +64,31 @@
 <p class="note"><a class="add" href="{{ url_for('pick_entries', collection_id=series.id) }}">Add another season, volume or film</a></p>
 <button type="button" class="remove-series" {{ remove_series_data(series, row.entry_count) }}>Remove series</button>
 {{ confirm_box() }}
+<dialog id="poster-dialog" aria-labelledby="poster-title">
+  <h2 id="poster-title">Choose a poster</h2>
+  <p>Pick the cover of any entry.</p>
+  <form method="post" action="{{ url_for('change_poster', collection_id=series.id) }}">
+    <div class="posters">
+      {% for type, label, entries in groups %}{% for entry in entries %}
+      <button name="entry_id" value="{{ entry.id }}" aria-label="Use the cover of {{ entry.title }}"><img src="{{ entry.cover_url }}" alt="" loading="lazy"></button>
+      {% endfor %}{% endfor %}
+    </div>
+    <button formmethod="dialog">Cancel</button>
+  </form>
+</dialog>
+<dialog id="move-dialog" aria-labelledby="move-title">
+  <h2 id="move-title"></h2>
+  <form method="post">
+    <label>Move to
+      <select name="collection_id">
+        {% for other in other_series %}<option value="{{ other.id }}">{{ other.name }}</option>{% endfor %}
+        <option value="new">A new series</option>
+      </select>
+    </label>
+    <button formmethod="dialog">Cancel</button>
+    <button class="primary">Move</button>
+  </form>
+</dialog>
 <script src="{{ url_for('static', filename='controls.js') }}"></script>
 <script src="{{ url_for('static', filename='series.js') }}"></script>
 {% endblock %}

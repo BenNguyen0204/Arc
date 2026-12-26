@@ -21,16 +21,22 @@
 </div>
 {% endmacro %}
 
-{# total is None when it isn't known. badge adds "N new chapters" when you are behind on something you are reading. #}
-{% macro progress_box(title, unit, progress, total, name="", badge=False) %}
+{# total is None when it isn't known; ongoing says whether more is coming. Films and one-episode specials
+   get a Watched checkbox. badge adds "N new chapters" when you are behind on something you are reading. #}
+{% macro progress_box(title, unit, progress, total, status, ongoing, name="", badge=False) %}
 <div class="progress" data-unit="{{ unit }}" data-total="{{ total if total is not none }}">
+  {% if unit == "episode" and total == 1 %}
+  <label class="watched"><input type="checkbox" data-watched aria-label="Watched, {{ title }}" {% if status == "Completed" %}checked{% endif %} autocomplete="off"> Watched</label>
+  <input type="hidden" data-field="progress" {% if name %}name="{{ name }}"{% endif %} value="{{ progress }}" autocomplete="off">
+  {% else %}
   {{ "Watched" if unit == "episode" else "Read" }} up to {{ unit }}
   <div class="stepper">
     <button type="button" data-step="-1" aria-label="One {{ unit }} back, {{ title }}">−</button>
     <input type="number" data-field="progress" {% if name %}name="{{ name }}"{% endif %} value="{{ progress }}" min="0" max="{{ 99999 if total is none else [total, progress]|max }}" inputmode="numeric" aria-label="{{ unit|capitalize }} reached, {{ title }}" autocomplete="off">
     <button type="button" data-step="1" aria-label="One more {{ unit }}, {{ title }}">+</button>
   </div>
-  {% if total is none %}ongoing{% elif unit == "episode" %}of {{ total }}{% else %}of {{ total }} out{% endif %}
+  {% if total is none %}{% if ongoing %}ongoing{% endif %}{% elif unit == "episode" %}of {{ total }}{% else %}of {{ total }} out{% endif %}
   {% if badge %}<mark hidden></mark>{% endif %}
+  {% endif %}
 </div>
 {% endmacro %}

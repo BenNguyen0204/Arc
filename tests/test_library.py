@@ -2,7 +2,9 @@
 import re
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
+from app import anilist
 from app.models import Collection, Entry, User, db
 from tests import app
 
@@ -92,7 +94,7 @@ class LibraryTest(unittest.TestCase):
             self.assertIn(text, page)
         # Grouped in the fixed order, though the light novel was added first; each entry has its own poster.
         self.assertEqual(re.findall('<h2 class="kind (.*?)">', page), ["anime", "novel"])
-        self.assertEqual(re.findall(r'https://img/.*-(\w+)\.jpg', page), ["anime", "anime", "novel"])
+        self.assertEqual(re.findall(r'https://img/.*-(\w+)\.jpg', page.split("<dialog")[0]), ["anime", "anime", "novel"])
         self.assertEqual(self.call(self.bob, "GET", path).status_code, 404)
 
     def save(self, client, entry_id, **data):
@@ -153,9 +155,60 @@ class LibraryTest(unittest.TestCase):
     def test_progress_without_a_known_total(self):
         manga = Entry.query.filter_by(collection_id=self.berserk).one().id
         self.assertEqual(self.save(self.ana, manga, progress="1150").status_code, 200)
-        self.assertIn("ongoing", self.call(self.ana, "GET", f"/collections/{self.berserk}").text)
+        path = f"/collections/{self.berserk}"
+        for status, shown in ((None, False), ("FINISHED", False), ("RELEASING", True), ("NOT_YET_RELEASED", True)):
+            db.session.get(Entry, manga).release_status = status
+            db.session.commit()
+            self.assertEqual(" ongoing" in self.call(self.ana, "GET", path).text, shown, status)
+        book = Entry.query.filter_by(collection_id=self.dune, type="book").one().id
+        self.assertEqual(self.save(self.ana, book, progress="1").status_code, 400)
+
+    def test_films_and_one_episode_specials_have_a_checkbox(self):
         film = Entry.query.filter_by(collection_id=self.dune, type="movie").first().id
-        self.assertEqual(self.save(self.ana, film, progress="1").status_code, 400)
+        self.assertEqual(self.call(self.ana, "GET", f"/collections/{self.dune}").text.count("data-watched"), 2)
+        self.assertEqual(self.save(self.ana, film, progress="1", status="Completed").status_code, 200)
+        self.assertEqual(self.save(self.ana, film, progress="2").status_code, 400)
+        path = f"/collections/{self.apothecary}"
+        self.assertNotIn("data-watched", self.call(self.ana, "GET", path).text)
+        Entry.query.filter_by(collection_id=self.apothecary, type="anime").first().latest_released = 1
+        db.session.commit()
+        self.assertEqual(self.call(self.ana, "GET", path).text.count("data-watched"), 1)
+
+    def test_rename(self):
+        path = f"/collections/{self.dune}"
+        response = self.call(self.ana, "POST", f"{path}/rename", data={"name": "  Dune   saga "})
+        self.assertEqual(response.location, path)
+        for bad in ("", "  ", "x" * 201):
+            self.assertEqual(self.call(self.ana, "POST", f"{path}/rename", data={"name": bad}).status_code, 400)
+        self.assertEqual(self.call(self.bob, "POST", f"{path}/rename", data={"name": "Mine"}).status_code, 404)
+        self.assertEqual(db.session.get(Collection, self.dune, populate_existing=True).name, "Dune saga")
+
+    def test_change_poster(self):
+        path = f"/collections/{self.dune}/poster"
+        book = Entry.query.filter_by(collection_id=self.dune, type="book").one().id
+        other = Entry.query.filter_by(collection_id=self.berserk).one().id
+        with patch("app.anilist.titles", side_effect=anilist.AniListError):  # works without AniList too
+            self.assertEqual(self.call(self.ana, "POST", path, data={"entry_id": book}).status_code, 302)
+        for client, entry in ((self.ana, other), (self.ana, ""), (self.bob, book)):
+            self.assertEqual(self.call(client, "POST", path, data={"entry_id": entry}).status_code, 404)
+        collection = db.session.get(Collection, self.dune, populate_existing=True)
+        self.assertEqual(collection.cover_url, "https://img/Dune-book.jpg")
+
+    def test_move_entry(self):
+        manga = Entry.query.filter_by(collection_id=self.berserk).one().id
+        bobs = Collection.query.filter_by(name="Bob's series").one().id
+        path = f"/entries/{manga}/move"
+        for client, target in ((self.ana, bobs), (self.ana, "x"), (self.ana, ""), (self.bob, bobs)):
+            self.assertEqual(self.call(client, "POST", path, data={"collection_id": target}).status_code, 404)
+        self.assertNotIn("Bob", self.call(self.ana, "GET", f"/collections/{self.berserk}").text)
+        response = self.call(self.ana, "POST", path, data={"collection_id": self.dune})
+        self.assertEqual(response.location, f"/collections/{self.dune}")
+        page = self.call(self.ana, "GET", response.location).text
+        self.assertIn("Moved to Dune", page)
+        self.assertIn("of 4 entries", page)
+        response = self.call(self.ana, "POST", path, data={"collection_id": "new"})
+        self.assertIn("berserk manga", self.call(self.ana, "GET", response.location).text)
+        self.assertIn("berserk manga", self.names())
 
     def undo(self, client, **data):
         return self.call(client, "POST", "/restore", data=data)

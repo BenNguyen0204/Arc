@@ -84,7 +84,10 @@ checklist?.addEventListener("submit", (event) => {
   const what = removing.length === 1 ? removing[0].dataset.title : `${removing.length} entries`;
   const from = here.length === removing.length ? checklist.dataset.series : "your library";
   const names = removing.length === 1 ? "" : `${removing.map((box) => box.dataset.title).join(", ")}. `;
-  const save = () => checklist.submit();
+  const save = () => {
+    showSaving(checklist); // submit() doesn't send the event saving.js listens for
+    checklist.submit();
+  };
   if (last) {
     const removeSeries = () => {
       document.getElementById("remove-series").disabled = false;

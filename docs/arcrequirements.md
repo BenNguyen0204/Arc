@@ -25,7 +25,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 | Status per entry | 1 | Watching, Reading, Completed, Plan to watch/read, Dropped |
 | Posters for each series and entry | 1 | From AniList cover images |
 | Library search, category tabs and sort | 1 |  |
-| Progress for anime, manga and light novels | 1 | Episode, chapter or volume reached, out of the total from AniList; “ongoing” when AniList has none |
+| Progress for anime, manga and light novels | 1 | Episode, chapter or volume reached, out of the total from AniList; “ongoing” when it is still releasing and AniList has none |
 | Notes on each entry | 1 | Free text, saved as you type |
 | Safe delete with undo | 1 | See non-functional section |
 | Releases feed | 2 | New and upcoming seasons, episodes, chapters, volumes |
@@ -33,6 +33,13 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 | Profile page with stats | 2 |  |
 | Films, TV and books (TMDB, Open Library) | 3 | Same series model, Films & books tab |
 | Weighted scores, import from MyAnimeList, recommendations | Later |  |
+
+## Grouping into series
+
+- [ ] A series is named after its main title, with that title’s cover. To find it, follow AniList’s PREQUEL, PARENT and SOURCE links upward (at most 6 hops) and take the earliest TV series, manga or light novel. ONE PIECE FAN LETTER goes into One Piece.
+- [ ] Adding a title related to a series you already have puts it in that series instead of making a new one. This is checked first, so the root is only looked up when nothing matches.
+- [ ] The Add and Save buttons show “Adding…” or “Saving…” and are disabled while the request runs.
+- [ ] Wrong guesses can be fixed by hand on the series page: rename, change poster, move an entry to another series.
 
 ## Library
 
@@ -54,7 +61,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] Each entry has its own poster: each anime season or film uses its own cover; manga and light novels use the volume 1 cover.
 - [ ] Rating: ten dots, tap dot N to rate N out of 10, tap the same dot again to clear.
 - [ ] Status shown under the entry title.
-- [ ] Manga and light novels: “Read up to Chapter X of Y out” (or Volume), with minus and plus buttons, never below 0 or above the latest released. A badge shows “N new chapters” when you are behind on something you are reading.
+- [ ] Progress: “Watched up to episode X of Y” or “Read up to chapter X of Y out” (or volume), with minus and plus buttons and a number box, never below 0 or above the total. “ongoing” shows only when the total is unknown and AniList says RELEASING or NOT_YET_RELEASED. Films and one-episode specials have a Watched checkbox instead. A badge shows “N new chapters” when you are behind on something you are reading.
 - [ ] Notes: a text box under every entry, saved as you type.
 - [ ] Button to add another season, volume or film to the series.
 - [ ] Remove button on each entry, and “Remove series” at the bottom. Removing the last entry asks whether to remove the series too or keep it empty.
@@ -121,7 +128,8 @@ A user has many collections (series); a collection has many entries; feed posts 
 | --- | --- |
 | users | id, username (unique, ignoring capitals), password\_hash, bio, created\_at |
 | collections | id, user\_id, name, category (anime / western), cover\_url, cover\_color, created\_at, deleted\_at |
-| entries | id, collection\_id, source (anilist / tmdb / books), external\_id, type (anime / manga / novel / movie / tv / book), title, season, cover\_url, status, rating (1 to 10, nullable), progress, progress\_unit (episode / chapter / volume / book), latest\_released (for anime, the total number of episodes; empty while ongoing), note, deleted\_at |
+| entries | id, collection\_id, source (anilist / tmdb / books), external\_id, type (anime / manga / novel / movie / tv / book), title, season, cover\_url, status, rating (1 to 10, nullable), progress, progress\_unit (episode / chapter / volume / book), latest\_released (for anime, the total number of episodes; empty if unknown), release\_status (from AniList), note, deleted\_at |
+| anilist\_cache | anilist\_id, data (JSON: the title and the ids it links to), fetched\_at. Reused for 1 day if RELEASING or NOT\_YET\_RELEASED, otherwise 7 days. Shared by all users |
 | entry\_genres | entry\_id, genre (one row per genre, from AniList) |
 | feed\_posts | id, source, external\_id, kind (announcement / airing / new chapter / new volume), title, body, release\_date, when (out / upcoming), created\_at |
 | post\_reads | user\_id, post\_id, read\_at |

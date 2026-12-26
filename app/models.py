@@ -42,7 +42,9 @@ class Collection(db.Model):
 
 
 # What progress counts for each type. Types that aren't here have no progress.
-UNITS = {"anime": "episode", "manga": "chapter", "novel": "volume"}
+UNITS = {"anime": "episode", "movie": "episode", "manga": "chapter", "novel": "volume"}
+# AniList statuses that mean more is still coming.
+ONGOING = ("RELEASING", "NOT_YET_RELEASED")
 
 
 class Entry(db.Model):
@@ -61,6 +63,7 @@ class Entry(db.Model):
     progress = db.Column(db.Integer, nullable=False, server_default="0")
     progress_unit = db.Column(db.Text)  # episode / chapter / volume / book
     latest_released = db.Column(db.Integer)  # for anime, the total number of episodes; empty if not known
+    release_status = db.Column(db.Text)  # from AniList: FINISHED / RELEASING / NOT_YET_RELEASED / CANCELLED / HIATUS
     note = db.Column(db.Text)
     deleted_at = timestamp()
     genres = db.relationship("EntryGenre", cascade="all, delete-orphan")
@@ -69,6 +72,10 @@ class Entry(db.Model):
     def unit(self):
         """What progress counts, or None for types without progress."""
         return self.progress_unit or UNITS.get(self.type)
+
+    @property
+    def total(self):
+        return 1 if self.type == "movie" else self.latest_released
 
 
 class EntryGenre(db.Model):
@@ -97,9 +104,17 @@ class PostRead(db.Model):
     read_at = timestamp(nullable=False, server_default=db.func.now())
 
 
+class AnilistCache(db.Model):
+    """AniList titles with the ids they link to, kept for 1 day while releasing or announced, else 7. Shared by everyone, so it has no user_id."""
+    __tablename__ = "anilist_cache"
+    anilist_id = db.Column(db.Integer, primary_key=True, autoincrement=False)
+    data = db.Column(db.JSON, nullable=False)
+    fetched_at = timestamp(nullable=False)
+
+
 class ApiCache(db.Model):
     """Public title data from outside APIs. Shared by everyone, so it has no user_id."""
     __tablename__ = "api_cache"
-    key = db.Column(db.Text, primary_key=True)  # "search:<text>" or "series:<external id>"
+    key = db.Column(db.Text, primary_key=True)  # such as "search:<text>" or "checklist:<external ids>"
     data = db.Column(db.JSON, nullable=False)
     fetched_at = timestamp(nullable=False)
