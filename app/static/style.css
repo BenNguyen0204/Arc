@@ -283,3 +283,14 @@ h1:has(+ .tabs) { padding-bottom: 4px; border-bottom: 0; }
   .menu, main, .glance { flex: 1 1 100%; max-width: none; }
   main { min-height: 0; border-width: 1px 0; }
 }
+
+/* Right panel no longer fits beside the page (1136px + scrollbar): only search stays, on top.
+   848px = from the logo to the right edge of main (236 + 640 - 28 left of the logo) */
+@media (max-width: 1153px) {
+  .glance { order: -1; flex: 1 1 100%; padding: 14px 0 14px 28px; }
+  .glance .search { max-width: 848px; margin: 0 auto; }
+  .glance .card { display: none; }
+}
+@media (max-width: 893px) {
+  .glance { padding-right: 28px; }
+}

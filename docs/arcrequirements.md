@@ -67,7 +67,7 @@ A timeline of news, newest first, that updates as soon as a new season, episode,
 - [ ] Posts about your own reading are personal: “You are on chapter 136, so 5 chapters are waiting.”
 - [ ] Unread posts from your library have a dot; the Releases menu item shows the unread count.
 - [ ] “Open in library” opens that series and marks the post read; for series you don’t have, “Add to library”.
-- [ ] Side panel on every page: **Waiting for you** (unread chapters by series) and **Coming up** (upcoming releases from your library).
+- [ ] Side panel on every page: **Waiting for you** (unread chapters by series) and **Coming up** (upcoming releases from your library). On narrow screens both are hidden and only the search box stays, at the top.
 - [ ] The app checks the APIs on a schedule (for example hourly) and creates feed posts from what changed.
 
 ## Profile
