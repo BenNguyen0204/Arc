@@ -219,8 +219,8 @@ def library():
 def series(collection_id):
     row = my_series().filter(Collection.id == collection_id).first_or_404()
     entries = my_entries().filter(Entry.collection_id == collection_id).order_by(Entry.id).all()
-    groups = [(label, [e for e in entries if e.type == type]) for type, label in TYPES.items()]
-    return render_template("series.html", row=row, groups=[group for group in groups if group[1]])
+    groups = [(type, label, [e for e in entries if e.type == type]) for type, label in TYPES.items()]
+    return render_template("series.html", row=row, groups=[group for group in groups if group[2]])
 
 
 def my_entries():
@@ -241,7 +241,7 @@ def new_entry(collection, title):
         external_id=title["external_id"],
         type=title["type"],
         title=title["title"],
-        cover_url=title["cover_url"],
+        cover_url=title["cover_url"],  # for manga and light novels AniList uses the volume 1 cover
         status="Plan to watch" if title["type"] in ("anime", "movie") else "Plan to read",
         genres=[EntryGenre(genre=genre) for genre in title["genres"]],
     )

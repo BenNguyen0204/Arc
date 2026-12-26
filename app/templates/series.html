@@ -13,20 +13,20 @@
   <img src="{{ series.cover_url }}" alt="">
   <div>
     <h1>{{ series.name }}</h1>
-    <p>{{ groups|map(attribute=0)|join(", ") }}</p>
+    <p>{{ groups|map(attribute=1)|join(", ") }}</p>
     <div class="series-score">
       {{ ring(row.average) }}
       <span>Average of {{ row.rated_count }} rated of {{ row.entry_count }} {{ "entry" if row.entry_count == 1 else "entries" }}.<br>Unrated entries don’t count.</span>
     </div>
   </div>
 </div>
-{% for label, entries in groups %}
-<h2>{{ label }}</h2>
-<ul class="titles">
+{% for type, label, entries in groups %}
+<h2 class="kind {{ type }}">{{ label }}</h2>
+<ul class="titles entries">
   {% for entry in entries %}
   <li class="title-row">
     <img src="{{ entry.cover_url }}" alt="" loading="lazy">
-    <span>{{ entry.title }}<small>{{ entry.status }}</small></span>
+    <span>{{ entry.title }}<small class="{{ entry.status|lower }}">{{ entry.status }}</small></span>
   </li>
   {% endfor %}
 </ul>

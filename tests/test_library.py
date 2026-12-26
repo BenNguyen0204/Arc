@@ -40,7 +40,8 @@ class LibraryTest(unittest.TestCase):
         db.session.flush()
         for type, rating in entries:
             db.session.add(Entry(collection_id=collection.id, source="anilist", external_id="1", type=type,
-                                 title=f"{title} {type}", status="Completed", rating=rating))
+                                 title=f"{title} {type}", status="Completed", rating=rating,
+                                 cover_url=f"https://img/{title}-{type}.jpg"))
         db.session.commit()
         return collection.id
 
@@ -89,4 +90,7 @@ class LibraryTest(unittest.TestCase):
         page = self.call(self.ana, "GET", path).text
         for text in ("Average of 1 rated of 3 entries", "Score 10.0 out of 10", "The Apothecary Diaries novel"):
             self.assertIn(text, page)
+        # Grouped in the fixed order, though the light novel was added first; each entry has its own poster.
+        self.assertEqual(re.findall('<h2 class="kind (.*?)">', page), ["anime", "novel"])
+        self.assertEqual(re.findall(r'https://img/.*-(\w+)\.jpg', page), ["anime", "anime", "novel"])
         self.assertEqual(self.call(self.bob, "GET", path).status_code, 404)

@@ -300,6 +300,19 @@ mark { padding: 2px 8px; border-radius: 999px; background: #FF6B4A; color: var(-
 .series-score { display: flex; align-items: center; gap: 14px; margin-top: 16px; font-size: 15px; line-height: 1.45; }
 .series-score .ring { width: 88px; height: 88px; }
 .series-score .ring b { font-size: 26px; }
+main .kind { display: flex; align-items: center; gap: 8px; padding: 18px 20px 4px; font: 700 16px Figtree, system-ui, sans-serif; }
+.kind::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--violet); }
+.kind.manga::before { background: #FF6B4A; }
+.kind.novel::before { background: #E2B04A; }
+.kind.tv::before { background: #2E8C7E; }
+.kind.movie::before { background: #3E6FD8; }
+.kind.book::before { background: #B5474F; }
+.entries .title-row { align-items: flex-start; margin: 0 20px; padding: 14px 0; }
+.entries img { width: 52px; height: 78px; }
+.entries span { font-size: 16px; font-weight: 600; }
+.entries .completed { color: #1E7A4C; }
+.entries .watching, .entries .reading { color: #4A30D6; }
+.entries .dropped { color: #B23A3A; }
 
 @media (max-width: 560px) {
   .scored { flex-wrap: wrap; }
