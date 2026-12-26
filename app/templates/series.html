@@ -1,19 +1,14 @@
 {% extends "base.html" %}
 {% from "_controls.html" import status_select, rating_dots, progress_box %}
+{% from "_remove.html" import remove_series_data, remove_entry_data, confirm_box %}
 {% set series = row.Collection %}
 {% block title %}{{ series.name }}{% endblock %}
 {% block content %}
-{% macro delete_button(url, name, detail) %}
-<button type="button" class="delete" data-delete="{{ url }}" data-name="{{ name }}" data-detail="{{ detail }}" aria-label="Delete {{ name }}">
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>
-</button>
-{% endmacro %}
 <div class="series-bar">
   <a href="{{ url_for('library') }}" aria-label="Back to library">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>
   </a>
   <div><strong>{{ series.name }}</strong><small>{{ row.entry_count }} {{ "entry" if row.entry_count == 1 else "entries" }}</small></div>
-  {{ delete_button(url_for("delete_series", collection_id=series.id), series.name, "This deletes the whole series and everything in it, with your ratings, progress and notes.") }}
 </div>
 <div class="series-head">
   <img src="{{ series.cover_url }}" alt="">
@@ -35,7 +30,9 @@
       <div class="entry-title">
         <strong>{{ entry.title }}</strong>
         {{ status_select(entry.title, statuses_for(entry.type), entry.status) }}
-        {{ delete_button(url_for("delete_entry", entry_id=entry.id), entry.title, "This deletes only this entry, with your rating, progress and notes.") }}
+        <button type="button" class="delete" {{ remove_entry_data(entry, series, row.entry_count) }} aria-label="Remove {{ entry.title }}">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"></path></svg>
+        </button>
       </div>
       {{ rating_dots(entry.title, entry.rating) }}
       <p class="save-error" role="alert" hidden>Couldn’t save that. Check your connection, or reload the page and try again.</p>
@@ -53,16 +50,8 @@
 </ul>
 {% endfor %}
 <p class="note"><a class="add" href="{{ url_for('pick_entries', collection_id=series.id) }}">Add another season, volume or film</a></p>
-<dialog id="confirm-delete" aria-labelledby="confirm-title" aria-describedby="confirm-detail">
-  <form method="post">
-    <h2 id="confirm-title"></h2>
-    <p id="confirm-detail"></p>
-    <div>
-      <button formmethod="dialog" autofocus>Cancel</button>
-      <button class="danger">Delete</button>
-    </div>
-  </form>
-</dialog>
+<button type="button" class="remove-series" {{ remove_series_data(series, row.entry_count) }}>Remove series</button>
+{{ confirm_box() }}
 <script src="{{ url_for('static', filename='controls.js') }}"></script>
 <script src="{{ url_for('static', filename='series.js') }}"></script>
 {% endblock %}

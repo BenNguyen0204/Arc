@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_ring.html" import ring %}
+{% from "_remove.html" import remove_series_data, confirm_box %}
 {% block title %}Library{% endblock %}
 {% block content %}
 <h1>Library</h1>
@@ -23,7 +24,8 @@
 </div>
 {% for row in rows %}
 {% set series = row.Collection %}
-<a class="title-row" href="{{ url_for('series', collection_id=series.id) }}" data-name="{{ series.name }}">
+<div class="library-row" data-name="{{ series.name }}">
+<a class="title-row" href="{{ url_for('series', collection_id=series.id) }}">
   <img src="{{ series.cover_url }}" alt="" loading="lazy">
   {{ ring(row.average, series.cover_color) }}
   <span>{{ series.name }}{% if series.id in new_ids %} <mark>New</mark>{% endif %}
@@ -31,6 +33,13 @@
     <small>{{ row.rated_count }} of {{ row.entry_count }} {{ "entry" if row.entry_count == 1 else "entries" }} rated</small></span>
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9A95AA" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
 </a>
+<div class="row-menu">
+  <button type="button" class="menu-button" aria-expanded="false" aria-label="More options for {{ series.name }}">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>
+  </button>
+  <div hidden><button type="button" {{ remove_series_data(series, row.entry_count) }}>Remove from library</button></div>
+</div>
+</div>
 {% else %}
 <p class="empty">{{ "Nothing in this tab yet." if counts.all else "Your library is empty." }}</p>
 {% endfor %}
@@ -41,5 +50,6 @@
 </div>
 <p class="note">The ring fills with your average score out of 10. {{ sort_note }}</p>
 {% endif %}
+{{ confirm_box() }}
 <script src="{{ url_for('static', filename='library.js') }}"></script>
 {% endblock %}

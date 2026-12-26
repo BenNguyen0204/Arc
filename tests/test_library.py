@@ -157,41 +157,79 @@ class LibraryTest(unittest.TestCase):
         film = Entry.query.filter_by(collection_id=self.dune, type="movie").first().id
         self.assertEqual(self.save(self.ana, film, progress="1").status_code, 400)
 
-    def test_delete_entry_and_undo(self):
+    def undo(self, client, **data):
+        return self.call(client, "POST", "/restore", data=data)
+
+    def removed_rows(self):
+        return [Model.query.filter(Model.deleted_at.isnot(None)).count() for Model in (Collection, Entry)]
+
+    def test_remove_entry_and_undo(self):
         novel = Entry.query.filter_by(collection_id=self.apothecary, type="novel").one().id
+        path = f"/collections/{self.apothecary}"
+        self.assertIn('data-remove-title="Remove The Apothecary Diaries novel from The Apothecary Diaries?"',
+                      self.call(self.ana, "GET", path).text)
         for _ in range(2):  # a double click must not fail
-            response = self.call(self.ana, "POST", f"/entries/{novel}/delete")
-            self.assertEqual(response.location, f"/collections/{self.apothecary}")
-        self.assertIsNotNone(db.session.get(Entry, novel, populate_existing=True).deleted_at)
-        self.assertEqual(Entry.query.filter(Entry.deleted_at.isnot(None)).count(), 1)
-        page = self.call(self.ana, "GET", response.location).text
-        self.assertIn("Deleted “The Apothecary Diaries novel”", page)
-        self.assertIn(f'action="/entries/{novel}/restore"', page)
+            self.assertEqual(self.call(self.ana, "POST", f"/entries/{novel}/delete").location, path)
+        self.assertEqual(self.removed_rows(), [0, 1])
+        page = self.call(self.ana, "GET", path).text
+        self.assertIn("Removed.", page)
+        self.assertIn(f'name="entry_id" value="{novel}"', page)
         self.assertNotIn(f"/entries/{novel}/delete", page)
         self.assertIn("of 2 entries", page)
-        self.assertNotIn("Undo", self.call(self.ana, "GET", response.location).text)  # shown once
+        self.assertNotIn("Undo", self.call(self.ana, "GET", path).text)  # shown once
 
-        page = self.call(self.ana, "POST", f"/entries/{novel}/restore", follow_redirects=True).text
+        response = self.undo(self.ana, entry_id=novel, back_to="series")
+        self.assertEqual(response.location, path)
+        page = self.call(self.ana, "GET", path).text
         self.assertIn("of 3 entries", page)
         self.assertNotIn("Undo", page)
 
-    def test_delete_series_and_undo(self):
-        path = f"/collections/{self.dune}"
-        response = self.call(self.ana, "POST", f"{path}/delete")
-        self.assertEqual(response.location, "/library")
-        page = self.call(self.ana, "GET", "/library").text
-        self.assertIn(f'action="{path}/restore"', page)
-        self.assertNotIn('data-name="Dune"', page)
-        self.assertEqual(Entry.query.filter(Entry.deleted_at.isnot(None)).count(), 0)
-        page = self.call(self.ana, "POST", f"{path}/restore", follow_redirects=True).text
-        self.assertIn("3 of 3 entries rated", page)
+    def test_removing_updates_the_average(self):
+        book = Entry.query.filter_by(collection_id=self.dune, type="book").one().id
+        self.assertIn("Score 8.7", self.call(self.ana, "GET", "/library?tab=western").text)
+        self.call(self.ana, "POST", f"/entries/{book}/delete")
+        self.assertIn("Score 9.0", self.call(self.ana, "GET", "/library?tab=western").text)
+        self.undo(self.ana, entry_id=book)
+        self.assertIn("Score 8.7", self.call(self.ana, "GET", "/library?tab=western").text)
 
-    def test_only_the_owner_can_delete_or_restore(self):
+    def test_remove_series_and_undo(self):
+        path = f"/collections/{self.dune}"
+        page = self.call(self.ana, "GET", "/library").text
+        self.assertIn('data-remove-title="Remove Dune and its 3 entries from your library?"', page)
+        self.assertIn("3 arcs", page)
+        self.assertEqual(self.call(self.ana, "POST", f"{path}/delete").location, "/library")
+        page = self.call(self.ana, "GET", "/library").text
+        self.assertIn(f'name="collection_id" value="{self.dune}"', page)
+        self.assertNotIn('data-name="Dune"', page)
+        self.assertIn("All <small>2<", page)
+        self.assertIn("2 arcs", page)
+        self.assertEqual(self.removed_rows(), [1, 0])
+        self.assertEqual(self.undo(self.ana, collection_id=self.dune).location, "/library")
+        self.assertIn("3 of 3 entries rated", self.call(self.ana, "GET", "/library").text)
+
+    def test_last_entry_offers_to_remove_the_series(self):
         entry = Entry.query.filter_by(collection_id=self.berserk).one().id
-        for path in (f"/entries/{entry}", f"/collections/{self.berserk}"):
-            for action in ("delete", "restore"):
-                self.assertEqual(self.call(self.bob, "POST", f"{path}/{action}").status_code, 404)
-                self.assertEqual(self.call(self.ana, "GET", f"{path}/{action}").status_code, 405)
-                visitor = self.call(app.test_client(), "POST", f"{path}/{action}")
-                self.assertTrue(visitor.location.startswith("/login"))
-        self.assertEqual(self.names(), ["The Apothecary Diaries", "Dune", "berserk"])
+        path = f"/collections/{self.berserk}"
+        page = self.call(self.ana, "GET", path).text
+        self.assertIn("This is the last entry. Remove the whole series too?", page)
+        self.assertIn(f'data-remove-series-url="{path}/delete"', page)
+        self.assertNotIn("last entry", self.call(self.ana, "GET", f"/collections/{self.dune}").text)
+        self.call(self.ana, "POST", f"/entries/{entry}/delete")  # keep the empty series
+        self.assertIn("0 of 0 entries rated", self.call(self.ana, "GET", "/library").text)
+        self.assertEqual(self.call(self.ana, "GET", path).status_code, 200)
+
+    def test_only_the_owner_can_remove_or_undo(self):
+        entry = Entry.query.filter_by(collection_id=self.berserk).one().id
+        visitor = app.test_client()
+        for path in (f"/entries/{entry}/delete", f"/collections/{self.berserk}/delete"):
+            self.assertEqual(self.call(self.bob, "POST", path).status_code, 404)
+            self.assertEqual(self.call(self.ana, "GET", path).status_code, 405)
+            self.assertTrue(self.call(visitor, "POST", path).location.startswith("/login"))
+        self.assertEqual(self.removed_rows(), [0, 0])
+        self.call(self.ana, "POST", f"/entries/{entry}/delete")
+        self.call(self.ana, "POST", f"/collections/{self.berserk}/delete")
+        for data in ({"entry_id": entry}, {"collection_id": self.berserk}):
+            self.assertEqual(self.undo(self.bob, **data).status_code, 404)
+            self.assertTrue(self.undo(visitor, **data).location.startswith("/login"))
+        self.assertEqual(self.undo(self.ana).status_code, 400)
+        self.assertEqual(self.removed_rows(), [1, 1])

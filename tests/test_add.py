@@ -166,6 +166,50 @@ class AddTest(unittest.TestCase):
         self.assertIn("<small>Not released yet · Air date: Oct 2027</small>", page)
         self.assertIn("<small>Not released yet</small>", page)
 
+    def checklist_of_three(self):
+        path = self.add(self.ana, 1).location
+        self.call(self.ana, "POST", path, data={"external_id": ["2", "4"]})
+        return path, {e.external_id: e.id for e in Entry.query}
+
+    def active(self):
+        return [e.external_id for e in Entry.query.filter_by(deleted_at=None).order_by(Entry.external_id)]
+
+    def test_checklist_removes_and_saves_together(self):
+        path, ids = self.checklist_of_three()
+        self.assertIn(f'name="remove" value="{ids["2"]}" disabled', self.call(self.ana, "GET", path).text)
+        data = {"remove": ids["2"], "external_id": "3", "status_1": "Watching"}
+        self.assertEqual(self.call(self.ana, "POST", path, data=data).location, "/library")
+        self.assertEqual(self.active(), ["1", "3", "4"])
+        self.assertEqual(Entry.query.filter_by(external_id="1").one().status, "Watching")
+        page = self.call(self.ana, "GET", "/library").text
+        self.assertIn(f'name="entry_id" value="{ids["2"]}"', page)
+        self.call(self.ana, "POST", "/restore", data={"entry_id": ids["2"]})
+        self.assertEqual(self.active(), ["1", "2", "3", "4"])
+
+    def test_checklist_can_remove_the_whole_series(self):
+        path, ids = self.checklist_of_three()
+        # Not everything is removed, so the series must stay even if the form asks for it.
+        self.call(self.ana, "POST", path, data={"remove": ids["1"], "remove_series": "1"})
+        self.assertIsNone(Collection.query.one().deleted_at)
+        self.call(self.ana, "POST", path, data={"remove": [ids["2"], ids["4"]], "remove_series": "1"})
+        self.assertIsNotNone(Collection.query.one().deleted_at)
+        self.assertEqual(self.active(), ["2", "4"])  # hidden by the series, so Undo brings back exactly these
+        self.call(self.ana, "POST", "/restore", data={"collection_id": Collection.query.one().id})
+        self.assertIn("0 of 2 entries rated", self.call(self.ana, "GET", "/library").text)
+
+    def test_checklist_can_keep_an_empty_series(self):
+        path, ids = self.checklist_of_three()
+        self.call(self.ana, "POST", path, data={"remove": list(ids.values())})
+        self.assertIsNone(Collection.query.one().deleted_at)
+        self.assertEqual(self.active(), [])
+
+    def test_checklist_cannot_remove_someone_elses_entry(self):
+        path, ids = self.checklist_of_three()
+        theirs = self.add(self.bob, 1).location
+        data = {"remove": ids["2"], "external_id": "3"}
+        self.assertEqual(self.call(self.bob, "POST", theirs, data=data).status_code, 404)
+        self.assertEqual(self.active(), ["1", "1", "2", "4"])
+
     def test_adding_twice_opens_the_same_series(self):
         self.assertEqual(self.add(self.ana, 1).location, self.add(self.ana, 1).location)
         self.assertEqual(Collection.query.count(), 1)

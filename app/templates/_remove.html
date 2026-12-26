@@ -1,0 +1,29 @@
+{# Removing series and entries. static/remove.js opens the confirm box. #}
+
+{# Put on a button that removes a whole series. #}
+{% macro remove_series_data(series, entry_count) -%}
+data-remove-url="{{ url_for('delete_series', collection_id=series.id) }}"
+data-remove-title="Remove {{ series.name }}{% if entry_count %} and its {{ entry_count }} {{ 'entry' if entry_count == 1 else 'entries' }}{% endif %} from your library?"
+data-remove-detail="Your ratings, progress and notes go too."
+{%- endmacro %}
+
+{# Put on a button that removes one entry. #}
+{% macro remove_entry_data(entry, series, entry_count) -%}
+data-remove-url="{{ url_for('delete_entry', entry_id=entry.id) }}"
+data-remove-title="Remove {{ entry.title }} from {{ series.name }}?"
+{% if entry_count == 1 -%}
+data-remove-detail="This is the last entry. Remove the whole series too?"
+data-remove-series-url="{{ url_for('delete_series', collection_id=series.id) }}"
+{%- else -%}
+data-remove-detail="Your rating, progress and notes go too."
+{%- endif %}
+{%- endmacro %}
+
+{% macro confirm_box() %}
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-detail">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-detail"></p>
+  <form method="dialog"><button autofocus>Cancel</button></form>
+</dialog>
+<script src="{{ url_for('static', filename='remove.js') }}"></script>
+{% endmacro %}

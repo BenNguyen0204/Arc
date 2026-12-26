@@ -2,7 +2,7 @@
 
 A web app for tracking anime, manga and light novels, grouped by series, with your own ratings, reading progress and notes. Films, TV and books come later.
 
-**Status:** early development. You can browse the top 50 anime, overall or by genre, without an account, or sign up, search AniList, add series to your library, sort and search it, rate each entry, set its status, track progress, write notes, delete with undo, and get recommendations by genre. The Releases feed and Profile stats are not built yet.
+**Status:** early development. You can browse the top 50 anime, overall or by genre, without an account, or sign up, search AniList, add series to your library, sort and search it, rate each entry, set its status, track progress, write notes, remove with undo, and get recommendations by genre. The Releases feed and Profile stats are not built yet.
 
 The full plan is in [docs/arcrequirements.md](docs/arcrequirements.md).
 

@@ -284,7 +284,7 @@ def update_entry(entry_id):
     return render_template("_series_score.html", row=my_series().filter(Collection.id == collection_id).one())
 
 
-# Both of these also find deleted rows, so a double click on Delete is harmless and Undo works.
+# Both of these also find removed rows, so a double click on Remove is harmless and Undo works.
 def own_collection(collection_id):
     return Collection.query.filter_by(id=collection_id, user_id=current_user.id).first_or_404()
 
@@ -295,41 +295,50 @@ def own_entry(entry_id):
     ).first_or_404()
 
 
-def soft_delete(item, name, undo_url):
-    if item.deleted_at is None:
-        item.deleted_at = db.func.now()
-        db.session.commit()
-    flash({"name": name, "undo_url": undo_url}, "deleted")  # base.html shows this with an Undo button
+def soft_delete(items, back_to="library"):
+    """Hides series and entries, and shows "Removed. Undo" on the next page. The rows stay in the database.
+
+    A series hides everything in it, so its entries keep their own deleted_at.
+    """
+    removed = {
+        "series": [item.id for item in items if isinstance(item, Collection)],
+        "entries": [item.id for item in items if isinstance(item, Entry)],
+        "back_to": back_to,
+    }
+    for item in items:
+        if item.deleted_at is None:
+            item.deleted_at = db.func.now()
+    db.session.commit()
+    flash(removed, "removed")
 
 
 @app.post("/entries/<int:entry_id>/delete")
 def delete_entry(entry_id):
     entry = own_entry(entry_id)
     collection_id = entry.collection_id
-    soft_delete(entry, entry.title, url_for("restore_entry", entry_id=entry_id))
-    return redirect(url_for("series", collection_id=collection_id))
-
-
-@app.post("/entries/<int:entry_id>/restore")
-def restore_entry(entry_id):
-    entry = own_entry(entry_id)
-    collection_id = entry.collection_id
-    entry.deleted_at = None
-    db.session.commit()
+    soft_delete([entry], back_to="series")
     return redirect(url_for("series", collection_id=collection_id))
 
 
 @app.post("/collections/<int:collection_id>/delete")
 def delete_series(collection_id):
-    collection = own_collection(collection_id)
-    soft_delete(collection, collection.name, url_for("restore_series", collection_id=collection_id))
+    soft_delete([own_collection(collection_id)])
     return redirect(url_for("library"))
 
 
-@app.post("/collections/<int:collection_id>/restore")
-def restore_series(collection_id):
-    own_collection(collection_id).deleted_at = None
+@app.post("/restore")
+def restore():
+    """Undo: brings back exactly the series and entries named in the form."""
+    items = [own_collection(id) for id in request.form.getlist("collection_id", type=int)]
+    entries = [own_entry(id) for id in request.form.getlist("entry_id", type=int)]
+    if not items and not entries:
+        abort(400)
+    for item in items + entries:
+        item.deleted_at = None
+    collection_id = entries[0].collection_id if entries else None
     db.session.commit()
+    if request.form.get("back_to") == "series" and collection_id:
+        return redirect(url_for("series", collection_id=collection_id))
     return redirect(url_for("library"))
 
 
@@ -409,7 +418,7 @@ def pick_entries(collection_id):
     collection = Collection.query.filter_by(
         id=collection_id, user_id=current_user.id, deleted_at=None
     ).first_or_404()
-    # Deleted entries count here, so you can still add to a series after deleting everything in it.
+    # Removed entries count here, so you can still add to a series after removing everything in it.
     first = Entry.query.filter_by(
         collection_id=collection.id, source="anilist"
     ).order_by(Entry.id).first_or_404()
@@ -425,9 +434,12 @@ def pick_entries(collection_id):
     owned = {e.external_id: e for e in my_entries().filter(Entry.source == "anilist")}
     if request.method == "POST" and not error:
         picked = set(request.form.getlist("external_id"))
+        removing = [own_entry(id) for id in request.form.getlist("remove", type=int)]
         for title in titles:
             id = title["external_id"]
             entry = owned.get(id)
+            if entry in removing:
+                continue
             if entry is None:
                 if id not in picked:
                     continue
@@ -437,12 +449,20 @@ def pick_entries(collection_id):
                 entry.latest_released = title["latest_released"]
             with db.session.no_autoflush:  # nothing is written until every item has been checked
                 apply_changes(entry, {field: request.form.get(f"{field}_{id}") for field in FIELDS})
-        db.session.commit()
-        flash("Saved", "saved")
+        if removing:
+            if request.form.get("remove_series") and not my_entries().filter(
+                Entry.collection_id == collection.id, Entry.id.notin_([entry.id for entry in removing])
+            ).count():
+                removing = [collection] + [e for e in removing if e.collection_id != collection.id]
+            soft_delete(removing)  # saves everything above too
+        else:
+            db.session.commit()
+            flash("Saved", "saved")
         return redirect(url_for("library"))
     return fresh_page(
         "pick_entries.html", collection=collection, titles=titles, owned=owned, error=error,
         statuses_for=statuses_for, default_status=default_status, units=UNITS,
+        entry_count=my_entries().filter(Entry.collection_id == collection.id).count(),
     ), 502 if error else 200
 
 

@@ -63,9 +63,12 @@
     {% endif %}
   </aside>
 </div>
-{% for item in get_flashed_messages(category_filter=["deleted"])[-1:] %}
-<form class="toast" method="post" action="{{ item.undo_url }}" role="status">
-  <span>Deleted “{{ item.name }}”</span>
+{% for removed in get_flashed_messages(category_filter=["removed"])[-1:] %}
+<form class="toast" method="post" action="{{ url_for('restore') }}" role="status">
+  <span>Removed.</span>
+  {% for id in removed.series %}<input type="hidden" name="collection_id" value="{{ id }}">{% endfor %}
+  {% for id in removed.entries %}<input type="hidden" name="entry_id" value="{{ id }}">{% endfor %}
+  <input type="hidden" name="back_to" value="{{ removed.back_to }}">
   <button>Undo</button>
 </form>
 {% endfor %}

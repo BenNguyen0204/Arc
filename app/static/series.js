@@ -1,4 +1,4 @@
-// Saves ratings, statuses, reading progress and notes without reloading the page, and asks before deleting.
+// Saves ratings, statuses, reading progress and notes without reloading the page.
 const score = document.getElementById("series-score");
 let queue = Promise.resolve(); // one save at a time, so quick taps are saved in order
 
@@ -69,15 +69,4 @@ for (const row of document.querySelectorAll("[data-save]")) {
   }
   addEventListener("beforeunload", sendWaiting);
   addEventListener("pagehide", sendWaiting);
-}
-
-const confirmDelete = document.getElementById("confirm-delete");
-for (const button of document.querySelectorAll("[data-delete]")) {
-  button.addEventListener("click", () => {
-    // The address carries the id of the item this button belongs to.
-    confirmDelete.querySelector("form").action = button.dataset.delete;
-    document.getElementById("confirm-title").textContent = `Delete “${button.dataset.name}”?`;
-    document.getElementById("confirm-detail").textContent = button.dataset.detail;
-    confirmDelete.showModal();
-  });
 }

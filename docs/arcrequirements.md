@@ -43,6 +43,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] A **New** badge shows when the series has unread news or new chapters past your progress.
 - [ ] Search box filters the list by name as you type; no match shows a message and a Clear search button.
 - [ ] Sort: Top rated, A to Z (ignoring a leading “The”), Most entries, Recently added.
+- [ ] A “…” menu on each row has “Remove from library”.
 - [ ] Clicking a row opens the series page, with a back button to the library.
 
 ## Series page
@@ -56,13 +57,15 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] Manga and light novels: “Read up to Chapter X of Y out” (or Volume), with minus and plus buttons, never below 0 or above the latest released. A badge shows “N new chapters” when you are behind on something you are reading.
 - [ ] Notes: a text box under every entry, saved as you type.
 - [ ] Button to add another season, volume or film to the series.
+- [ ] Remove button on each entry, and “Remove series” at the bottom. Removing the last entry asks whether to remove the series too or keep it empty.
 
 ## Add to library checklist
 
 - [ ] Ticking a title opens a panel with its status, rating and progress; unticking hides it. Titles already in the library show their current values and can be edited.
 - [ ] Choosing Completed fills progress to the total. Progress above 0 on a “Plan to…” title switches it to Watching or Reading.
 - [ ] Titles that aren’t out say “Not released yet”, with the air or release date when AniList has one. Manga show how many chapters are out (AniList when finished, MangaDex while ongoing).
-- [ ] Save sends everything in one request, then shows “Saved”.
+- [ ] Unticking a title you own shows “Will be removed when you save”; Save asks before removing.
+- [ ] Save sends everything in one request, then shows “Saved”, or “Removed. Undo” if something was removed.
 - [ ] Music videos and trailers (AniList format MUSIC) and titles linked only as CHARACTER or OTHER are not listed.
 
 ## Releases feed
@@ -127,7 +130,7 @@ A user has many collections (series); a collection has many entries; feed posts 
 
 - [ ] **Accounts:** passwords hashed; every route that reads or changes data checks the user is logged in and owns the item.
 - [ ] **Secrets:** API keys, database URL and secret key only in environment variables; `.env` in `.gitignore`.
-- [ ] **Safe delete:** a confirmation that names the item, the request sends the exact id of the clicked item, the server checks ownership, rows are soft-deleted (`deleted_at`) with Undo for a few seconds, and the list reloads from the server after every create and delete.
+- [ ] **Safe delete:** a confirmation that names the item, the request sends the exact id of the clicked item, the server checks ownership, rows are soft-deleted (`deleted_at`) with Undo for 5 seconds, and the list reloads from the server after every create and delete.
 - [ ] **Backups:** automatic database backups or a weekly export.
 - [ ] **Accessibility:** real buttons and inputs, labels on icon buttons and text fields, 44 px touch targets, 4.5:1 text contrast, works at phone width.
 - [ ] **Deployment:** Render with gunicorn, `debug` off, free-tier wake-up delay noted in the README.
