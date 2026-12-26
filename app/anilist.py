@@ -1,5 +1,6 @@
 """AniList search. Everything here returns titles in one shared format:
-source, external_id, title, type, year, cover_url, cover_color, genres."""
+source, external_id, title, type, year, cover_url, cover_color, genres, latest_released,
+released (False if it isn't out yet), start_date (text such as "Oct 2027", or None)."""
 import json
 import time
 from datetime import datetime, timedelta, timezone
@@ -11,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from app.models import ApiCache, db
 
 MAX_AGE = timedelta(days=1)
-FIELDS = "id type format isAdult startDate { year } title { romaji english } coverImage { large color } genres"
+FIELDS = "id type format status isAdult startDate { year month day } title { romaji english } coverImage { large color } genres episodes chapters volumes"
 SEARCH = """query ($search: String) { Page(perPage: 30) {
   media(search: $search, isAdult: false, sort: SEARCH_MATCH) { %s } } }""" % FIELDS
 RELATED = """query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, isAdult: false) { %s
@@ -20,9 +21,13 @@ PAGE_SIZE = 50  # the most AniList allows
 TOP_ANIME = """query ($popularity: Int, $genres: [String], $page: Int) { Page(page: $page, perPage: 50) {
   media(type: ANIME, sort: SCORE_DESC, popularity_greater: $popularity, isAdult: false, genre_in: $genres) {
     %s averageScore } } }""" % FIELDS
+RELEASED_BY_ID = "query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id episodes chapters volumes } } }"
+# The AniList field that holds the total for each type. AniList leaves it empty while a series is ongoing.
+TOTALS = {"anime": "episodes", "manga": "chapters", "novel": "volumes"}
 GENRES_BY_ID = "query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id genres } } }"
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 FORMATS = {"TV_SHORT": "TV short", "MOVIE": "Movie", "SPECIAL": "Special"}
-# Same story only: spin-offs, side stories and recaps are left out.
+# Same story only: spin-offs, side stories, recaps, CHARACTER and OTHER links are left out.
 SAME_SERIES = {"PREQUEL", "SEQUEL", "SOURCE", "ADAPTATION"}
 
 
@@ -32,13 +37,13 @@ class AniListError(Exception):
 
 def search(text):
     text = " ".join(text.lower().split())[:100]
-    return _cached(f"search:{text}", lambda: [_title(m) for m in _fetch(SEARCH, search=text)])
+    return _cached(f"search:v2:{text}", lambda: [_title(m) for m in _fetch(SEARCH, search=text) if _is_entry(m)])
 
 
 def series(external_id):
     """The title itself plus its seasons, manga and light novels, oldest first."""
-    # v2: lists saved before titles had genres must not be reused.
-    return _cached(f"series:v2:{external_id}", lambda: _find_series(int(external_id)))
+    # v5: lists saved before titles had released and start_date must not be reused.
+    return _cached(f"series:v5:{external_id}", lambda: _find_series(int(external_id)))
 
 
 def top_anime(genre=None):
@@ -77,6 +82,14 @@ def genres_by_id(external_ids):
     return {
         str(media["id"]): media["genres"]
         for media in _fetch(GENRES_BY_ID, ids=[int(i) for i in external_ids])
+    }
+
+
+def released_by_id(external_ids):
+    """{external_id: {"anime": episodes, "manga": chapters, "novel": volumes}}. For update_released.py."""
+    return {
+        str(media["id"]): {type: media[field] for type, field in TOTALS.items()}
+        for media in _fetch(RELEASED_BY_ID, ids=[int(i) for i in external_ids])
     }
 
 
@@ -137,13 +150,18 @@ def _find_series(first_id):
             break
         linked = []
         for media in _fetch(RELATED, ids=step[:50]):
-            titles.append(_title(media))
+            if _is_entry(media):
+                titles.append(_title(media))
             for edge in media["relations"]["edges"]:
                 if edge["relationType"] in SAME_SERIES and edge["node"]["id"] not in seen:
                     seen.add(edge["node"]["id"])
                     linked.append(edge["node"]["id"])
         step = linked
     return sorted(titles, key=lambda t: t["year"] or 9999)
+
+
+def _is_entry(media):
+    return media["format"] != "MUSIC"  # trailers and music videos
 
 
 def _title(media):
@@ -162,7 +180,17 @@ def _title(media):
         "cover_url": media["coverImage"]["large"],
         "cover_color": media["coverImage"]["color"],
         "genres": media["genres"],
+        "latest_released": media.get(TOTALS.get(kind)),
+        "released": media.get("status") != "NOT_YET_RELEASED",
+        "start_date": _date_text(media["startDate"]),
     }
+
+
+def _date_text(date):
+    """AniList often knows only the year, or the year and month."""
+    month = date.get("month") and MONTHS[date["month"] - 1]
+    parts = [month and date.get("day"), month, date["year"]]
+    return " ".join(str(part) for part in parts if part) if date["year"] else None
 
 
 def _fetch(query, **variables):

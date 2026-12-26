@@ -1,13 +1,13 @@
 import re
 from datetime import datetime, timezone
 
-from flask import abort, make_response, redirect, render_template, request, url_for
+from flask import abort, flash, make_response, redirect, render_template, request, url_for
 from flask_login import current_user, login_user, logout_user
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from app import anilist, app
-from app.models import Collection, Entry, EntryGenre, User, db
+from app import anilist, app, mangadex
+from app.models import UNITS, Collection, Entry, EntryGenre, User, db
 
 
 @app.route("/signup", methods=["GET", "POST"])
@@ -141,11 +141,16 @@ def recommend():
         abort(404)
     owned = {e.external_id for e in my_entries().filter(Entry.source == "anilist")}
     rows, ok = anilist.recommendations(genre, owned)
-    page = make_response(render_template(
+    # Fresh, so a title you just added is gone.
+    return fresh_page(
         "recommend.html", genres=genres, genre=genre, reason=reason, rows=rows, ok=ok, hours=None, owned=set(),
         empty=f"You've seen all the top {genre} anime. Try another genre.",
-    ))
-    # Makes the browser's Back button reload the list, so a title you just added is gone.
+    )
+
+
+def fresh_page(template, **values):
+    """A page the browser's Back button loads again instead of showing an old copy."""
+    page = make_response(render_template(template, **values))
     page.headers["Cache-Control"] = "no-store"
     return page
 
@@ -207,7 +212,7 @@ def library():
         row.Collection.id: ", ".join(label for type, label in TYPES.items() if (row.Collection.id, type) in held)
         for row in rows
     }
-    return render_template(
+    return fresh_page(
         "library.html", tabs=LIBRARY_TABS, tab=tab, counts=counts, sorts=LIBRARY_SORTS, sort=sort, sort_note=sort_note,
         rows=[row for row in rows if tab in ("all", row.Collection.category)], kinds=kinds,
         q=request.args.get("q", ""),
@@ -220,7 +225,112 @@ def series(collection_id):
     row = my_series().filter(Collection.id == collection_id).first_or_404()
     entries = my_entries().filter(Entry.collection_id == collection_id).order_by(Entry.id).all()
     groups = [(type, label, [e for e in entries if e.type == type]) for type, label in TYPES.items()]
-    return render_template("series.html", row=row, groups=[group for group in groups if group[2]])
+    return fresh_page(
+        "series.html", row=row, groups=[group for group in groups if group[2]], statuses_for=statuses_for,
+        note_length=NOTE_LENGTH,
+    )
+
+
+def statuses_for(type):
+    now, verb = ("Watching", "watch") if type in ("anime", "tv", "movie") else ("Reading", "read")
+    return [now, "Completed", f"Plan to {verb}", "Dropped"]
+
+
+def default_status(type):
+    return statuses_for(type)[2]
+
+
+NOTE_LENGTH = 5000  # keeps a save under the 64 KB a browser may still send while a page closes
+FIELDS = ("rating", "status", "progress", "note")
+
+
+def apply_changes(entry, values):
+    """Checks the values from a form and puts them on the entry. None means: leave that field alone."""
+    rating, status, progress, note = map(values.get, FIELDS)
+    if rating is not None:
+        if rating not in ("", *map(str, range(1, 11))):
+            abort(400)
+        entry.rating = int(rating) if rating else None
+    if status is not None:
+        if status not in statuses_for(entry.type):
+            abort(400)
+        entry.status = status
+    if progress is not None:
+        if not entry.unit or not re.fullmatch(r"\d{1,5}", progress):
+            abort(400)
+        # Counting down must still work if progress is somehow past the latest release.
+        if entry.latest_released is not None and int(progress) > max(entry.latest_released, entry.progress or 0):
+            abort(400)
+        entry.progress = int(progress)
+    if note is not None:
+        if len(note) > NOTE_LENGTH:
+            abort(400)
+        entry.note = note.replace("\0", "") or None  # PostgreSQL can't store a zero character
+
+
+@app.post("/entries/<int:entry_id>")
+def update_entry(entry_id):
+    """Saves any of: rating (1 to 10, or empty to clear it), status, progress, note.
+
+    Returns the new series score as HTML.
+    """
+    entry = my_entries().filter(Entry.id == entry_id).first_or_404()
+    values = {field: request.form.get(field) for field in FIELDS}
+    if set(values.values()) == {None}:
+        abort(400)
+    apply_changes(entry, values)
+    collection_id = entry.collection_id
+    db.session.commit()
+    return render_template("_series_score.html", row=my_series().filter(Collection.id == collection_id).one())
+
+
+# Both of these also find deleted rows, so a double click on Delete is harmless and Undo works.
+def own_collection(collection_id):
+    return Collection.query.filter_by(id=collection_id, user_id=current_user.id).first_or_404()
+
+
+def own_entry(entry_id):
+    return Entry.query.join(Collection).filter(
+        Entry.id == entry_id, Collection.user_id == current_user.id
+    ).first_or_404()
+
+
+def soft_delete(item, name, undo_url):
+    if item.deleted_at is None:
+        item.deleted_at = db.func.now()
+        db.session.commit()
+    flash({"name": name, "undo_url": undo_url}, "deleted")  # base.html shows this with an Undo button
+
+
+@app.post("/entries/<int:entry_id>/delete")
+def delete_entry(entry_id):
+    entry = own_entry(entry_id)
+    collection_id = entry.collection_id
+    soft_delete(entry, entry.title, url_for("restore_entry", entry_id=entry_id))
+    return redirect(url_for("series", collection_id=collection_id))
+
+
+@app.post("/entries/<int:entry_id>/restore")
+def restore_entry(entry_id):
+    entry = own_entry(entry_id)
+    collection_id = entry.collection_id
+    entry.deleted_at = None
+    db.session.commit()
+    return redirect(url_for("series", collection_id=collection_id))
+
+
+@app.post("/collections/<int:collection_id>/delete")
+def delete_series(collection_id):
+    collection = own_collection(collection_id)
+    soft_delete(collection, collection.name, url_for("restore_series", collection_id=collection_id))
+    return redirect(url_for("library"))
+
+
+@app.post("/collections/<int:collection_id>/restore")
+def restore_series(collection_id):
+    own_collection(collection_id).deleted_at = None
+    db.session.commit()
+    return redirect(url_for("library"))
 
 
 def my_entries():
@@ -242,7 +352,9 @@ def new_entry(collection, title):
         type=title["type"],
         title=title["title"],
         cover_url=title["cover_url"],  # for manga and light novels AniList uses the volume 1 cover
-        status="Plan to watch" if title["type"] in ("anime", "movie") else "Plan to read",
+        status=default_status(title["type"]),
+        progress_unit=UNITS.get(title["type"]),
+        latest_released=title["latest_released"],
         genres=[EntryGenre(genre=genre) for genre in title["genres"]],
     )
 
@@ -297,8 +409,9 @@ def pick_entries(collection_id):
     collection = Collection.query.filter_by(
         id=collection_id, user_id=current_user.id, deleted_at=None
     ).first_or_404()
-    first = my_entries().filter(
-        Entry.collection_id == collection.id, Entry.source == "anilist"
+    # Deleted entries count here, so you can still add to a series after deleting everything in it.
+    first = Entry.query.filter_by(
+        collection_id=collection.id, source="anilist"
     ).order_by(Entry.id).first_or_404()
     titles, error = [], None
     try:
@@ -307,14 +420,29 @@ def pick_entries(collection_id):
         error = "AniList isn't answering right now. Reload this page in a minute."
     if request.method == "POST" and not error:
         lock_user()
-    owned = {e.external_id for e in my_entries().filter(Entry.source == "anilist")}
+    else:
+        mangadex.add_chapters_out(titles)
+    owned = {e.external_id: e for e in my_entries().filter(Entry.source == "anilist")}
     if request.method == "POST" and not error:
-        picked = set(request.form.getlist("external_id")) - owned
-        db.session.add_all(new_entry(collection, t) for t in titles if t["external_id"] in picked)
+        picked = set(request.form.getlist("external_id"))
+        for title in titles:
+            id = title["external_id"]
+            entry = owned.get(id)
+            if entry is None:
+                if id not in picked:
+                    continue
+                entry = new_entry(collection, title)
+                db.session.add(entry)
+            elif title["latest_released"] is not None:
+                entry.latest_released = title["latest_released"]
+            with db.session.no_autoflush:  # nothing is written until every item has been checked
+                apply_changes(entry, {field: request.form.get(f"{field}_{id}") for field in FIELDS})
         db.session.commit()
+        flash("Saved", "saved")
         return redirect(url_for("library"))
-    return render_template(
-        "pick_entries.html", collection=collection, titles=titles, owned=owned, error=error
+    return fresh_page(
+        "pick_entries.html", collection=collection, titles=titles, owned=owned, error=error,
+        statuses_for=statuses_for, default_status=default_status, units=UNITS,
     ), 502 if error else 200
 
 

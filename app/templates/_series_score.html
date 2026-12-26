@@ -1,0 +1,4 @@
+{# Also sent back by update_entry, so the score changes without a reload. #}
+{% from "_ring.html" import ring %}
+{{ ring(row.average) }}
+<span>Average of {{ row.rated_count }} rated of {{ row.entry_count }} {{ "entry" if row.entry_count == 1 else "entries" }}.<br>Unrated entries don’t count.</span>

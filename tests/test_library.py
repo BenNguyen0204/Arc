@@ -94,3 +94,104 @@ class LibraryTest(unittest.TestCase):
         self.assertEqual(re.findall('<h2 class="kind (.*?)">', page), ["anime", "novel"])
         self.assertEqual(re.findall(r'https://img/.*-(\w+)\.jpg', page), ["anime", "anime", "novel"])
         self.assertEqual(self.call(self.bob, "GET", path).status_code, 404)
+
+    def save(self, client, entry_id, **data):
+        return self.call(client, "POST", f"/entries/{entry_id}", data=data)
+
+    def test_rating_and_status(self):
+        novel = Entry.query.filter_by(collection_id=self.apothecary, type="novel").one().id
+        self.assertIn("Score 7.5 out of 10", self.save(self.ana, novel, rating="5").text)
+        self.assertIn("Average of 2 rated of 3 entries", self.save(self.ana, novel, status="Reading").text)
+        entry = db.session.get(Entry, novel, populate_existing=True)
+        self.assertEqual((entry.rating, entry.status), (5, "Reading"))
+        page = self.call(self.ana, "GET", f"/collections/{self.apothecary}").text
+        self.assertIn("<option selected>Reading</option>", page)
+        self.assertRegex(page, 'Rate The Apothecary Diaries novel 5 out of 10" aria-pressed="true"')
+
+        self.assertIn("Score 10.0 out of 10", self.save(self.ana, novel, rating="").text)
+        entry = db.session.get(Entry, novel, populate_existing=True)
+        self.assertEqual((entry.rating, entry.status), (None, "Reading"))
+
+    def test_bad_or_foreign_saves_change_nothing(self):
+        novel = Entry.query.filter_by(collection_id=self.apothecary, type="novel").one().id
+        for data in ({}, {"rating": "0"}, {"rating": "11"}, {"rating": "x"}, {"status": "Watching"}, {"status": ""},
+                     {"rating": "5", "status": "Nope"}):
+            self.assertEqual(self.save(self.ana, novel, **data).status_code, 400, data)
+        self.assertEqual(self.save(self.bob, novel, rating="5").status_code, 404)
+        self.assertTrue(self.save(app.test_client(), novel, rating="5").location.startswith("/login"))
+        entry = db.session.get(Entry, novel, populate_existing=True)
+        self.assertEqual((entry.rating, entry.status), (None, "Completed"))
+
+    def test_progress_and_note(self):
+        novel = Entry.query.filter_by(collection_id=self.apothecary, type="novel").one()
+        novel.latest_released = 3
+        db.session.commit()
+        novel = novel.id
+        for progress in ("0", "3"):
+            self.assertEqual(self.save(self.ana, novel, progress=progress).status_code, 200)
+        for progress in ("4", "-1", "x", ""):
+            self.assertEqual(self.save(self.ana, novel, progress=progress).status_code, 400, progress)
+        note = "\nCà phê <b>&\nline 2"
+        self.save(self.ana, novel, note=note)
+        self.assertEqual(self.save(self.ana, novel, note="x" * 5001).status_code, 400)
+        self.assertEqual(self.save(self.bob, novel, note="hi", progress="1").status_code, 404)
+        entry = db.session.get(Entry, novel, populate_existing=True)
+        self.assertEqual((entry.progress, entry.note), (3, note))
+        page = self.call(self.ana, "GET", f"/collections/{self.apothecary}").text
+        self.assertIn("\n\nCà phê &lt;b&gt;&amp;\nline 2</textarea>", page)
+        self.assertIn("of 3 out", page)
+        self.assertEqual(page.count('class="progress"'), 3)  # the light novel and two anime
+
+        # A total that turns out lower than your progress must not block counting down.
+        entry.latest_released = 1
+        db.session.commit()
+        self.assertEqual(self.save(self.ana, novel, progress="2").status_code, 200)
+        self.assertEqual(self.save(self.ana, novel, progress="3").status_code, 400)
+        self.save(self.ana, novel, note="")
+        self.assertIsNone(db.session.get(Entry, novel, populate_existing=True).note)
+
+    def test_progress_without_a_known_total(self):
+        manga = Entry.query.filter_by(collection_id=self.berserk).one().id
+        self.assertEqual(self.save(self.ana, manga, progress="1150").status_code, 200)
+        self.assertIn("ongoing", self.call(self.ana, "GET", f"/collections/{self.berserk}").text)
+        film = Entry.query.filter_by(collection_id=self.dune, type="movie").first().id
+        self.assertEqual(self.save(self.ana, film, progress="1").status_code, 400)
+
+    def test_delete_entry_and_undo(self):
+        novel = Entry.query.filter_by(collection_id=self.apothecary, type="novel").one().id
+        for _ in range(2):  # a double click must not fail
+            response = self.call(self.ana, "POST", f"/entries/{novel}/delete")
+            self.assertEqual(response.location, f"/collections/{self.apothecary}")
+        self.assertIsNotNone(db.session.get(Entry, novel, populate_existing=True).deleted_at)
+        self.assertEqual(Entry.query.filter(Entry.deleted_at.isnot(None)).count(), 1)
+        page = self.call(self.ana, "GET", response.location).text
+        self.assertIn("Deleted “The Apothecary Diaries novel”", page)
+        self.assertIn(f'action="/entries/{novel}/restore"', page)
+        self.assertNotIn(f"/entries/{novel}/delete", page)
+        self.assertIn("of 2 entries", page)
+        self.assertNotIn("Undo", self.call(self.ana, "GET", response.location).text)  # shown once
+
+        page = self.call(self.ana, "POST", f"/entries/{novel}/restore", follow_redirects=True).text
+        self.assertIn("of 3 entries", page)
+        self.assertNotIn("Undo", page)
+
+    def test_delete_series_and_undo(self):
+        path = f"/collections/{self.dune}"
+        response = self.call(self.ana, "POST", f"{path}/delete")
+        self.assertEqual(response.location, "/library")
+        page = self.call(self.ana, "GET", "/library").text
+        self.assertIn(f'action="{path}/restore"', page)
+        self.assertNotIn('data-name="Dune"', page)
+        self.assertEqual(Entry.query.filter(Entry.deleted_at.isnot(None)).count(), 0)
+        page = self.call(self.ana, "POST", f"{path}/restore", follow_redirects=True).text
+        self.assertIn("3 of 3 entries rated", page)
+
+    def test_only_the_owner_can_delete_or_restore(self):
+        entry = Entry.query.filter_by(collection_id=self.berserk).one().id
+        for path in (f"/entries/{entry}", f"/collections/{self.berserk}"):
+            for action in ("delete", "restore"):
+                self.assertEqual(self.call(self.bob, "POST", f"{path}/{action}").status_code, 404)
+                self.assertEqual(self.call(self.ana, "GET", f"{path}/{action}").status_code, 405)
+                visitor = self.call(app.test_client(), "POST", f"{path}/{action}")
+                self.assertTrue(visitor.location.startswith("/login"))
+        self.assertEqual(self.names(), ["The Apothecary Diaries", "Dune", "berserk"])

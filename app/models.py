@@ -41,6 +41,10 @@ class Collection(db.Model):
     deleted_at = timestamp()
 
 
+# What progress counts for each type. Types that aren't here have no progress.
+UNITS = {"anime": "episode", "manga": "chapter", "novel": "volume"}
+
+
 class Entry(db.Model):
     __tablename__ = "entries"
     __table_args__ = (db.CheckConstraint("rating BETWEEN 1 AND 10", name="rating_1_to_10"),)
@@ -55,11 +59,16 @@ class Entry(db.Model):
     status = db.Column(db.Text, nullable=False)
     rating = db.Column(db.Integer)
     progress = db.Column(db.Integer, nullable=False, server_default="0")
-    progress_unit = db.Column(db.Text)  # chapter / volume / book
-    latest_released = db.Column(db.Integer)
+    progress_unit = db.Column(db.Text)  # episode / chapter / volume / book
+    latest_released = db.Column(db.Integer)  # for anime, the total number of episodes; empty if not known
     note = db.Column(db.Text)
     deleted_at = timestamp()
     genres = db.relationship("EntryGenre", cascade="all, delete-orphan")
+
+    @property
+    def unit(self):
+        """What progress counts, or None for types without progress."""
+        return self.progress_unit or UNITS.get(self.type)
 
 
 class EntryGenre(db.Model):

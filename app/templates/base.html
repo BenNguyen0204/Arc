@@ -63,6 +63,15 @@
     {% endif %}
   </aside>
 </div>
+{% for item in get_flashed_messages(category_filter=["deleted"])[-1:] %}
+<form class="toast" method="post" action="{{ item.undo_url }}" role="status">
+  <span>Deleted “{{ item.name }}”</span>
+  <button>Undo</button>
+</form>
+{% endfor %}
+{% for message in get_flashed_messages(category_filter=["saved"])[-1:] %}
+<p class="toast" role="status">{{ message }}</p>
+{% endfor %}
 {% endblock %}
 </body>
 </html>

@@ -7,13 +7,15 @@ from app import anilist
 from app.models import ApiCache, Collection, Entry, db
 from tests import app
 
+from update_released import update
+
 
 def media(id, type, format, links=()):
     return {
         "id": id, "type": type, "format": format, "isAdult": False, "startDate": {"year": 2000 + id},
         "title": {"romaji": f"Title {id}", "english": None},
         "coverImage": {"large": f"https://img/{id}.jpg", "color": None},
-        "genres": ["Action", "Drama"], "relations": {"edges": [{"relationType": kind, "node": {"id": to}} for kind, to in links]},
+        "genres": ["Action", "Drama"], "episodes": 12, "chapters": 100, "volumes": 26 if format == "NOVEL" else None, "relations": {"edges": [{"relationType": kind, "node": {"id": to}} for kind, to in links]},
     }
 
 
@@ -65,7 +67,7 @@ class AddTest(unittest.TestCase):
 
     def test_old_cache_is_refreshed_or_used_when_anilist_is_down(self):
         anilist.search("title")
-        row = db.session.get(ApiCache, "search:title")
+        row = db.session.get(ApiCache, "search:v2:title")
         row.fetched_at -= timedelta(days=2)
         db.session.commit()
         self.fetch.side_effect = anilist.AniListError
@@ -91,8 +93,78 @@ class AddTest(unittest.TestCase):
             ("3", "movie", "Title 3", "https://img/3.jpg"),
             ("4", "novel", "Title 4", "https://img/4.jpg"),
         ])
+        self.assertEqual([(e.unit, e.latest_released) for e in Entry.query.order_by(Entry.id)],
+                         [("episode", 12), (None, None), ("volume", 26)])
         self.assertEqual([g.genre for g in Entry.query.first().genres], ["Action", "Drama"])
         self.assertIn("3 entries", self.call(self.ana, "GET", "/library").text)
+
+    def test_update_released_keeps_known_totals(self):
+        self.add(self.ana, 4)
+        self.add(self.ana, 5)
+        released = [{"id": 4, "episodes": None, "chapters": 200, "volumes": 27}, {"id": 5, "episodes": None, "chapters": None, "volumes": None}]
+        self.fetch.side_effect = lambda *args, **kwargs: released
+        self.assertEqual(update(), (1, 2))
+        self.assertEqual({e.external_id: e.latest_released for e in Entry.query}, {"4": 27, "5": 100})
+
+    def test_can_add_again_after_deleting_the_only_entry(self):
+        path = self.add(self.ana, 1).location
+        self.call(self.ana, "POST", f"/entries/{Entry.query.one().id}/delete")
+        self.assertIn("Title 1", self.call(self.ana, "GET", path).text)
+        self.call(self.ana, "POST", path, data={"external_id": "1"})
+        self.assertEqual(Entry.query.filter_by(deleted_at=None).count(), 1)
+
+    def test_checklist_saves_new_and_owned_entries_together(self):
+        path = self.add(self.ana, 1).location
+        page = self.call(self.ana, "GET", path).text
+        self.assertRegex(page, r'id="panel-1"[^>]*Title 1" >')
+        self.assertRegex(page, r'id="panel-4"[^>]*hidden disabled>')
+        data = {"external_id": ["2", "4"],
+                "status_1": "Watching", "rating_1": "", "progress_1": "5",
+                "status_2": "Completed", "rating_2": "9", "progress_2": "12",
+                "status_4": "Reading", "rating_4": "", "progress_4": "3",
+                "status_3": "Completed", "rating_3": "10"}  # 3 isn't ticked
+        self.assertEqual(self.call(self.ana, "POST", path, data=data).location, "/library")
+        saved = {e.external_id: (e.status, e.rating, e.progress) for e in Entry.query}
+        self.assertEqual(saved, {"1": ("Watching", None, 5), "2": ("Completed", 9, 12), "4": ("Reading", None, 3)})
+        self.assertIn('<p class="toast" role="status">Saved</p>', self.call(self.ana, "GET", "/library").text)
+        page = self.call(self.ana, "GET", path).text
+        self.assertIn('name="progress_4" value="3" min="0" max="26"', page)
+        self.assertIn('name="rating_2" value="9"', page)
+
+    def test_checklist_saves_nothing_if_one_value_is_wrong(self):
+        path = self.add(self.ana, 1).location
+        for bad in ({"progress_4": "27"}, {"rating_4": "11"}, {"status_4": "Watching"}):
+            data = {"external_id": ["2", "4"], "status_1": "Dropped", "rating_2": "9", **bad}
+            self.assertEqual(self.call(self.ana, "POST", path, data=data).status_code, 400)
+        self.assertEqual([(e.external_id, e.status) for e in Entry.query], [("1", "Plan to watch")])
+
+    def test_checklist_without_a_total_allows_any_progress(self):
+        path = self.add(self.ana, 1).location
+        with patch.dict(MEDIA[2], episodes=None):
+            db.session.query(ApiCache).delete()
+            db.session.commit()
+            self.assertIn("ongoing", self.call(self.ana, "GET", path).text)
+            self.call(self.ana, "POST", path, data={"external_id": "2", "progress_2": "1150"})
+        self.assertEqual(Entry.query.filter_by(external_id="2").one().progress, 1150)
+
+    def test_music_videos_are_hidden(self):
+        with patch.dict(MEDIA[2], format="MUSIC"):
+            page = self.call(self.ana, "GET", self.add(self.ana, 1).location).text
+            self.assertNotIn("Title 2", page)
+            self.assertIn("Title 4", page)
+            self.assertNotIn("Title 2", self.call(self.ana, "GET", "/add?q=title").text)
+
+    def test_notes_for_unreleased_titles_and_manga(self):
+        path = self.add(self.ana, 5).location
+        self.assertIn("2005 · 100 chapters out · In your library", self.call(self.ana, "GET", path).text)
+        path = self.add(self.ana, 1).location
+        db.session.query(ApiCache).delete()
+        db.session.commit()
+        with (patch.dict(MEDIA[2], status="NOT_YET_RELEASED", startDate={"year": 2027, "month": 10, "day": None}),
+              patch.dict(MEDIA[4], status="NOT_YET_RELEASED", startDate={"year": None, "month": None, "day": None})):
+            page = self.call(self.ana, "GET", path).text
+        self.assertIn("<small>Not released yet · Air date: Oct 2027</small>", page)
+        self.assertIn("<small>Not released yet</small>", page)
 
     def test_adding_twice_opens_the_same_series(self):
         self.assertEqual(self.add(self.ana, 1).location, self.add(self.ana, 1).location)

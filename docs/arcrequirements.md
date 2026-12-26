@@ -25,7 +25,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 | Status per entry | 1 | Watching, Reading, Completed, Plan to watch/read, Dropped |
 | Posters for each series and entry | 1 | From AniList cover images |
 | Library search, category tabs and sort | 1 |  |
-| Reading progress for manga and light novels | 1 | Chapter or volume reached, out of the latest released |
+| Progress for anime, manga and light novels | 1 | Episode, chapter or volume reached, out of the total from AniList; “ongoing” when AniList has none |
 | Notes on each entry | 1 | Free text, saved as you type |
 | Safe delete with undo | 1 | See non-functional section |
 | Releases feed | 2 | New and upcoming seasons, episodes, chapters, volumes |
@@ -56,6 +56,14 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] Manga and light novels: “Read up to Chapter X of Y out” (or Volume), with minus and plus buttons, never below 0 or above the latest released. A badge shows “N new chapters” when you are behind on something you are reading.
 - [ ] Notes: a text box under every entry, saved as you type.
 - [ ] Button to add another season, volume or film to the series.
+
+## Add to library checklist
+
+- [ ] Ticking a title opens a panel with its status, rating and progress; unticking hides it. Titles already in the library show their current values and can be edited.
+- [ ] Choosing Completed fills progress to the total. Progress above 0 on a “Plan to…” title switches it to Watching or Reading.
+- [ ] Titles that aren’t out say “Not released yet”, with the air or release date when AniList has one. Manga show how many chapters are out (AniList when finished, MangaDex while ongoing).
+- [ ] Save sends everything in one request, then shows “Saved”.
+- [ ] Music videos and trailers (AniList format MUSIC) and titles linked only as CHARACTER or OTHER are not listed.
 
 ## Releases feed
 
@@ -97,7 +105,7 @@ Each source sits behind its own search function that returns one shared format (
 | Source | Used for | Version | To confirm |
 | --- | --- | --- | --- |
 | AniList GraphQL API | Search anime, manga, light novels; covers (`coverImage`, incl. its colour); related seasons and adaptations (`relations`); airing schedule and upcoming titles | 1 | Rate limits; cache titles and covers in the database instead of calling on every page load |
-| MangaDex API (or similar) | Latest chapter numbers for ongoing manga | 2 | AniList often does not list chapter counts for ongoing manga |
+| MangaDex API (or similar) | Latest chapter numbers for ongoing manga | 1 for the note on the checklist, 2 for the feed | Counts translated chapters, so it can be a few behind Japan |
 | MyAnimeList API | Possible import and news | Later | Whether a usable announcements source exists |
 | TMDB API | Films and TV, including film collections | 3 | Already used in CineMatch |
 | Open Library or Google Books | Books | 3 |  |
@@ -110,7 +118,7 @@ A user has many collections (series); a collection has many entries; feed posts 
 | --- | --- |
 | users | id, username (unique, ignoring capitals), password\_hash, bio, created\_at |
 | collections | id, user\_id, name, category (anime / western), cover\_url, cover\_color, created\_at, deleted\_at |
-| entries | id, collection\_id, source (anilist / tmdb / books), external\_id, type (anime / manga / novel / movie / tv / book), title, season, cover\_url, status, rating (1 to 10, nullable), progress, progress\_unit (chapter / volume / book), latest\_released, note, deleted\_at |
+| entries | id, collection\_id, source (anilist / tmdb / books), external\_id, type (anime / manga / novel / movie / tv / book), title, season, cover\_url, status, rating (1 to 10, nullable), progress, progress\_unit (episode / chapter / volume / book), latest\_released (for anime, the total number of episodes; empty while ongoing), note, deleted\_at |
 | entry\_genres | entry\_id, genre (one row per genre, from AniList) |
 | feed\_posts | id, source, external\_id, kind (announcement / airing / new chapter / new volume), title, body, release\_date, when (out / upcoming), created\_at |
 | post\_reads | user\_id, post\_id, read\_at |
@@ -129,6 +137,5 @@ A user has many collections (series); a collection has many entries; feed posts 
 
 - Which source gives reliable chapter counts for ongoing manga and light novel volumes?
 - How often should the feed check for news, and should it ever notify outside the app (email, push)?
-- Should anime entries also track episodes watched, or only manga and light novels?
 - Is the library private only, or can the profile be shared with a public link?
 - Final name check: is “Arc” free to use as a repo and site name?
