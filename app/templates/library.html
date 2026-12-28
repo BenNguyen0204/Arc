@@ -21,10 +21,12 @@
     <a class="keep-q" href="{{ url_for('library', tab=tab, sort=key, q=q or None) }}" {% if key == sort %}aria-current="true"{% endif %}>{{ label }}</a>
     {% endfor %}
   </div>
+  {% if rows %}<button type="button" id="select" aria-pressed="false">Select</button>{% endif %}
 </div>
 {% for row in rows %}
 {% set series = row.Collection %}
 <div class="library-row" data-name="{{ series.name }}">
+<label class="pick" hidden><input type="checkbox" form="selected" name="collection_id" value="{{ series.id }}" aria-label="Select {{ series.name }}" autocomplete="off"></label>
 <a class="title-row" href="{{ url_for('series', collection_id=series.id) }}">
   <img src="{{ series.cover_url }}" alt="" loading="lazy">
   {{ ring(row.average, series.cover_color) }}
@@ -49,6 +51,11 @@
   <button type="button" id="clear-q">Clear search</button>
 </div>
 <p class="note">The ring fills with your average score out of 10. {{ sort_note }}</p>
+<form class="save selected" id="selected" method="post" action="{{ url_for('delete_selected') }}" hidden>
+  <span id="selected-count" role="status"></span>
+  <button type="button" id="select-all">Select all</button>
+  <button class="danger" id="remove-selected">Remove</button>
+</form>
 {% endif %}
 {{ confirm_box() }}
 <script src="{{ url_for('static', filename='library.js') }}"></script>

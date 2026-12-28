@@ -400,6 +400,16 @@ def delete_series(collection_id):
     return redirect(url_for("library"))
 
 
+@app.post("/collections/delete")
+def delete_selected():
+    """Removes every series ticked in the library. One bad id and nothing is removed."""
+    ids = request.form.getlist("collection_id", type=int)
+    if not ids:
+        abort(400)
+    soft_delete([own_collection(id) for id in ids])
+    return redirect(url_for("library"))
+
+
 @app.post("/restore")
 def restore():
     """Undo: brings back exactly the series and entries named in the form."""

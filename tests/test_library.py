@@ -274,6 +274,22 @@ class LibraryTest(unittest.TestCase):
         self.assertEqual(self.undo(self.ana, collection_id=self.dune).location, "/library")
         self.assertIn("3 of 3 entries rated", self.call(self.ana, "GET", "/library").text)
 
+    def test_remove_selected_series_and_undo(self):
+        path, both = "/collections/delete", {"collection_id": [self.dune, self.berserk]}
+        bobs = Collection.query.filter_by(name="Bob's series").one().id
+        self.assertEqual(self.call(self.ana, "POST", path).status_code, 400)
+        mixed = {"collection_id": [self.dune, bobs]}
+        self.assertEqual(self.call(self.ana, "POST", path, data=mixed).status_code, 404)
+        self.assertTrue(self.call(app.test_client(), "POST", path, data=both).location.startswith("/login"))
+        self.assertEqual(self.removed_rows(), [0, 0])
+        self.assertEqual(self.call(self.ana, "POST", path, data=both).location, "/library")
+        page = self.call(self.ana, "GET", "/library").text
+        self.assertEqual(re.findall('data-name="(.*?)"', page), ["The Apothecary Diaries"])
+        for id in both["collection_id"]:
+            self.assertIn(f'type="hidden" name="collection_id" value="{id}"', page)
+        self.undo(self.ana, **both)
+        self.assertEqual(self.removed_rows(), [0, 0])
+
     def test_last_entry_offers_to_remove_the_series(self):
         entry = Entry.query.filter_by(collection_id=self.berserk).one().id
         path = f"/collections/{self.berserk}"
