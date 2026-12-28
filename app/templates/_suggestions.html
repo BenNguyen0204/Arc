@@ -1,0 +1,14 @@
+{% if results %}
+<ul class="titles" aria-label="Matching titles">
+  {% for t in results %}
+  <li>
+    <a class="title-row" href="{{ url_for('add', q=q, id=t.external_id) }}">
+      <img src="{{ t.cover_url }}" alt="">
+      {% include "_title_name.html" %}
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">Nothing found for “{{ q }}”.</p>
+{% endif %}

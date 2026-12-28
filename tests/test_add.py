@@ -70,6 +70,22 @@ class AddTest(unittest.TestCase):
             self.assertIn("Title 4", self.call(self.ana, "GET", "/add", query_string={"q": q}).text)
         self.assertEqual(self.fetch.call_count, 1)
 
+    def test_suggestions_link_to_one_title_and_add_nothing(self):
+        page = self.call(self.ana, "GET", "/suggest", query_string={"q": "title"}).text
+        self.assertIn("/add?q=title&amp;id=4", page)
+        self.assertEqual(Entry.query.count(), 0)
+        picked = self.call(self.ana, "GET", "/add?q=title&id=4").text
+        self.assertIn("Title 4", picked)
+        self.assertNotIn("Title 5", picked)
+        self.assertIn("Title 5", self.call(self.ana, "GET", "/add?q=title&id=999").text)
+        self.assertEqual(self.fetch.call_count, 1)
+
+    def test_suggestions_errors(self):
+        self.assertEqual(self.call(self.ana, "GET", "/suggest?q=t").status_code, 400)
+        self.assertEqual(self.call(app.test_client(), "GET", "/suggest?q=title").status_code, 302)
+        self.fetch.side_effect = anilist.AniListError
+        self.assertEqual(self.call(self.ana, "GET", "/suggest?q=title").status_code, 502)
+
     def test_old_cache_is_refreshed_or_used_when_anilist_is_down(self):
         anilist.search("title")
         row = db.session.get(ApiCache, "search:v2:title")

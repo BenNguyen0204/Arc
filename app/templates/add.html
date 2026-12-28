@@ -2,7 +2,7 @@
 {% block title %}Add to library{% endblock %}
 {% block content %}
 <h1>Add to library</h1>
-<form class="search" role="search">
+<form class="search" role="search" data-suggest="{{ url_for('suggest') }}">
   <input type="search" name="q" value="{{ q }}" aria-label="Search anime, manga and light novels" placeholder="Search anime, manga and light novels" maxlength="100" required>
 </form>
 {% if error %}
@@ -14,11 +14,14 @@
   {% for t in results %}
   <li class="title-row">
     <img src="{{ t.cover_url }}" alt="" loading="lazy">
-    <span>{{ t.title }}<small>{{ {"anime": "Anime", "movie": "Film", "manga": "Manga", "novel": "Light novel"}[t.type] }}{% if t.year %} · {{ t.year }}{% endif %}</small></span>
+    {% include "_title_name.html" %}
     <form method="post" action="{{ url_for('create_collection') }}">
       <button name="external_id" value="{{ t.external_id }}" aria-label="Add {{ t.title }} to library" data-saving="Adding…">Add to library</button>
     </form>
   </li>
   {% endfor %}
 </ul>
+{% if picked %}
+<p class="note"><a href="{{ url_for('add', q=q) }}">See all results for “{{ q }}”</a></p>
+{% endif %}
 {% endblock %}

@@ -66,6 +66,10 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] Button to add another season, volume or film to the series.
 - [ ] Remove button on each entry, and “Remove series” at the bottom. Removing the last entry asks whether to remove the series too or keep it empty.
 
+## Search suggestions
+
+- [ ] Typing in the global search or the “Add to library” search lists up to 8 matching titles under the box, each with its poster, type and year. Clicking one shows only that title with its Add button; nothing is added by the click itself. Enter shows all results.
+
 ## Add to library checklist
 
 - [ ] Ticking a title opens a panel with its status, rating and progress; unticking hides it. Titles already in the library show their current values and can be edited.

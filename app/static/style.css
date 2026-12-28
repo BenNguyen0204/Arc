@@ -179,6 +179,7 @@ h1 { padding: 16px 20px; border-bottom: 1px solid var(--line); font-size: 24px; 
 
 /* Right panel */
 .search {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -234,6 +235,7 @@ label.title-row { cursor: pointer; }
 a.title-row:hover, label.title-row:hover { background: var(--bg); }
 .title-row img { flex-shrink: 0; width: 46px; height: 68px; border-radius: 6px; object-fit: cover; background: var(--field); }
 .title-row > span { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.suggestions .title-row > span { font-size: 15px; }
 .title-row small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; font-weight: 400; }
 .title-row input { flex-shrink: 0; width: 24px; height: 24px; accent-color: var(--violet); }
 
@@ -247,6 +249,11 @@ a.title-row:hover, label.title-row:hover { background: var(--bg); }
   font-size: 14px;
   font-weight: 600;
 }
+
+.suggestions { position: absolute; z-index: 10; top: calc(100% + 8px); right: 0; left: 0; max-height: min(480px, 60vh); overflow-y: auto; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: 0 12px 32px rgb(22 20 31 / 0.16); }
+.suggestions .title-row { padding: 10px 16px; }
+.suggestions a:focus-visible { outline-offset: -3px; }
+.suggestions li:last-child .title-row { border-bottom: 0; }
 
 .save { position: sticky; bottom: 0; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--surface); }
 .save .primary { margin: 0; }

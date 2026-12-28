@@ -462,13 +462,28 @@ def new_entry(collection_id, title):
 @app.get("/add")
 def add():
     q = request.args.get("q", "").strip()
-    results, error = [], None
+    results, picked, error = [], [], None
     if q:
         try:
             results = anilist.search(q)
+            # A suggestion was clicked: show only that title.
+            picked = [title for title in results if title["external_id"] == request.args.get("id")]
         except anilist.AniListError:
             error = "AniList isn't answering right now. Try again in a minute."
-    return render_template("add.html", q=q, results=results, error=error), 502 if error else 200
+    return render_template("add.html", q=q, results=picked or results, picked=picked, error=error), 502 if error else 200
+
+
+@app.get("/suggest")
+def suggest():
+    """The list under a search box while you type. It only links to titles, so a wrong click adds nothing."""
+    q = request.args.get("q", "").strip()
+    if len(q) < 2:
+        abort(400)
+    try:
+        results = anilist.search(q)[:8]
+    except anilist.AniListError:
+        abort(502)
+    return render_template("_suggestions.html", q=q, results=results)
 
 
 @app.post("/collections")
