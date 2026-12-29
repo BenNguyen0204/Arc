@@ -32,7 +32,7 @@
     <a class="add" href="{{ url_for('add') }}">Add to library</a>
     {% if current_user.is_authenticated %}
     <a class="user" href="{{ url_for('profile') }}">
-      <span class="avatar" aria-hidden="true">{{ current_user.username[0]|upper }}</span>
+      {% include "_avatar.html" %}
       <span><strong>{{ current_user.username }}</strong><small>{% set arcs = current_user.arc_count %}{{ arcs }} {{ "arc" if arcs == 1 else "arcs" }}</small></span>
     </a>
     <form method="post" action="{{ url_for('logout') }}">

@@ -25,6 +25,11 @@ class User(UserMixin, db.Model):
     username = db.Column(db.Text, nullable=False)
     password_hash = db.Column(db.Text, nullable=False)
     bio = db.Column(db.Text)
+    # JPEG files. Deferred: only read when asked for, not with the user on every page.
+    avatar = db.deferred(db.Column(db.LargeBinary))
+    banner = db.deferred(db.Column(db.LargeBinary))
+    avatar_at = timestamp()  # when it was uploaded; empty means there is no picture
+    banner_at = timestamp()
     created_at = created()
 
     # "Ben" and "ben" count as the same name.

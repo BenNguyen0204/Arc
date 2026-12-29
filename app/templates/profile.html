@@ -1,6 +1,82 @@
 {% extends "base.html" %}
+{% from "_ring.html" import ring %}
 {% block title %}Profile{% endblock %}
 {% block content %}
-<h1>Profile</h1>
-<p class="empty">No stats yet.</p>
+{% if current_user.banner_at %}
+<img class="banner" src="{{ url_for('profile_image', kind='banner', v=current_user.banner_at.timestamp()) }}" alt="">
+{% else %}
+<svg class="banner" viewBox="0 0 640 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <path d="M-20 190 A200 200 0 0 1 380 190" stroke="#7D65FF" stroke-width="34"></path>
+  <path d="M300 190 A160 160 0 0 1 620 190" stroke="#FF6B4A" stroke-width="22"></path>
+  <path d="M520 190 A90 90 0 0 1 700 190" stroke="#FFB8A6" stroke-width="16"></path>
+</svg>
+{% endif %}
+<div class="profile">
+  {% include "_avatar.html" %}
+  <h1>{{ current_user.username }}</h1>
+  <p>{{ current_user.bio or "No bio yet." }}</p>
+  <details>
+    <summary>Edit profile</summary>
+    {% for kind, name, width, height, saved in [
+      ("avatar", "profile picture", 400, 400, current_user.avatar_at), ("banner", "background", 1280, 340, current_user.banner_at)
+    ] %}
+    <form class="series-edit" method="post" action="{{ url_for('save_profile_image', kind=kind) }}" data-width="{{ width }}" data-height="{{ height }}">
+      <input type="file" accept="image/*" aria-label="Choose a {{ name }}" hidden>
+      <button type="button" data-choose>{{ "Change" if saved else "Add" }} {{ name }}</button>
+      {% if saved %}<button name="remove" value="1">Remove {{ name }}</button>{% endif %}
+    </form>
+    {% endfor %}
+    <p class="image-error" id="image-error" role="alert"></p>
+    <form method="post" action="{{ url_for('save_bio') }}">
+      <input name="bio" value="{{ current_user.bio or '' }}" aria-label="Your bio" placeholder="One line about you" maxlength="{{ bio_length }}" autocomplete="off">
+      <button class="primary" data-saving="Saving…">Save</button>
+    </form>
+  </details>
+  <div class="counts">
+    <span><strong>{{ totals.series }}</strong> series</span>
+    <span><strong>{{ totals.entries }}</strong> {{ "entry" if totals.entries == 1 else "entries" }} logged</span>
+    <span><strong>{{ totals.finished }}</strong> finished</span>
+  </div>
+  <p>{{ genre }}</p>
+</div>
+<section class="stats" aria-labelledby="rate">
+  <h2 id="rate">How you rate</h2>
+  {% if totals.rated %}
+  <p>Entries at each score, out of {{ totals.rated }} rated. Your average is {{ "%.1f"|format(totals.average) }}.</p>
+  {% set most = scores.values()|max %}
+  <div class="bars" role="img" aria-label="{% for n in range(1, 11) %}Score {{ n }}: {{ scores.get(n, 0) }}{{ ", " if not loop.last }}{% endfor %}">
+    {% for n in range(1, 11) %}
+    <div><b>{{ scores.get(n, "") }}</b><i{% if n >= 9 %} class="high"{% endif %} style="height: {{ (scores.get(n, 0) / most * 130)|round|int }}px"></i><span>{{ n }}</span></div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p>Rate an entry to see your chart here.</p>
+  {% endif %}
+</section>
+<section class="stats" aria-labelledby="log">
+  <h2 id="log">What you log</h2>
+  <p>{{ totals.entries }} {{ "entry" if totals.entries == 1 else "entries" }} across {{ totals.series }} series, {{ totals.chapters }} manga {{ "chapter" if totals.chapters == 1 else "chapters" }} read.</p>
+  {% if types %}
+  <div class="stack" aria-hidden="true">
+    {% for type in labels if type in types %}<i class="type {{ type }}" style="flex-grow: {{ types[type] }}"></i>{% endfor %}
+  </div>
+  <ul class="legend">
+    {% for type, label in labels.items() if type in types %}
+    <li><i class="type {{ type }}"></i>{{ label }} <strong>{{ types[type] }}</strong></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+<section class="stats" aria-labelledby="top">
+  <h2 id="top">Your top three</h2>
+  {% if not top %}<p>Your best rated series will show up here.</p>{% endif %}
+</section>
+{% for series in top %}
+<a class="title-row" href="{{ url_for('series', collection_id=series.id) }}">
+  <img src="{{ series.cover_url }}" alt="">
+  <span>{{ series.name }}</span>
+  {{ ring(series.average, series.cover_color) }}
+</a>
+{% endfor %}
+<script src="{{ url_for('static', filename='profile.js') }}"></script>
 {% endblock %}

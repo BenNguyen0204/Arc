@@ -9,6 +9,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import anilist, app, login_manager, mangadex, news
 from app.models import ONGOING, UNITS, Collection, Entry, EntryGenre, User, count_may_lag, db
+from app.stats import stats_for
 
 
 @app.route("/signup", methods=["GET", "POST"])
@@ -652,4 +653,55 @@ def pick_entries(collection_id):
 
 @app.get("/profile")
 def profile():
-    return render_template("profile.html")
+    _, genre = default_genre()
+    return fresh_page("profile.html", genre=genre, labels=TYPES, bio_length=BIO_LENGTH, **stats_for(current_user.id))
+
+
+BIO_LENGTH = 160
+
+
+@app.post("/profile/bio")
+def save_bio():
+    bio = " ".join(request.form.get("bio", "").replace("\0", "").split())
+    if len(bio) > BIO_LENGTH:
+        abort(400)
+    current_user.bio = bio or None
+    db.session.commit()
+    flash("Saved", "saved")
+    return redirect(url_for("profile"))
+
+
+IMAGE_BYTES = 1024 * 1024  # profile.js shrinks pictures to far below this
+
+
+@app.get("/profile/<any(avatar, banner):kind>")
+def profile_image(kind):
+    """Your own picture. Its address changes with every upload, so the browser may keep it."""
+    data = getattr(current_user, kind)
+    if data is None:
+        abort(404)
+    response = make_response(data)
+    response.headers.update({
+        "Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=31536000",
+    })
+    return response
+
+
+@app.post("/profile/<any(avatar, banner):kind>")
+def save_profile_image(kind):
+    """Saves the picture sent by profile.js, or removes it if the form says remove."""
+    request.max_content_length = IMAGE_BYTES + 10_000  # the form around the file takes a little too
+    image = request.files.get("image")
+    if image:
+        data = image.read()
+        if not data.startswith(b"\xff\xd8\xff"):  # every JPEG starts like this, and profile.js always sends one
+            abort(400)
+    elif "remove" in request.form:
+        data = None
+    else:
+        abort(400)
+    setattr(current_user, kind, data)
+    setattr(current_user, f"{kind}_at", datetime.now(timezone.utc) if data else None)
+    db.session.commit()
+    flash("Saved", "saved")
+    return ("", 204) if data else redirect(url_for("profile"))

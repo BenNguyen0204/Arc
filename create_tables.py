@@ -10,6 +10,10 @@ def create():
         ("entries", "release_status", "TEXT"),
         ("feed_posts", "number", "INTEGER NOT NULL"),  # nothing was saved in this table before it had a number
         ("feed_posts", "release_at", "TIMESTAMP WITH TIME ZONE"),
+        ("users", "avatar", "BYTEA"),
+        ("users", "banner", "BYTEA"),
+        ("users", "avatar_at", "TIMESTAMP WITH TIME ZONE"),
+        ("users", "banner_at", "TIMESTAMP WITH TIME ZONE"),
     ):
         if column not in {found["name"] for found in db.inspect(db.engine).get_columns(table)}:
             db.session.execute(db.text(f"ALTER TABLE {table} ADD COLUMN {column} {type}"))

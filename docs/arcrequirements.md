@@ -101,11 +101,14 @@ For you:
 
 ## Profile
 
-- [ ] Banner, avatar, name and a one-line bio.
+- [ ] Banner, avatar, name (the username) and a one-line bio you can edit, up to 160 characters.
+- [ ] Profile picture and background from your computer. The browser crops them (400×400 and 1280×340) and turns them into JPEG before uploading; at most 1 MB each. They are kept in the database, because Render’s free tier doesn’t keep files. Without one, the initial and the drawn banner show.
 - [ ] Headline counts: series, entries logged, entries finished.
 - [ ] **How you rate:** a bar chart of how many entries got each score from 1 to 10, plus your overall average.
 - [ ] **What you log:** a bar split by type (Anime, Manga, Light novel, TV, Films, Books) with counts, and total manga chapters read.
-- [ ] **Your top three** series by average score.
+- [ ] **Your top three** series by average score; on a tie, the one with more rated entries.
+- [ ] **Favourite genre**, the same one Recommend starts with.
+- [ ] Removed series and entries never count.
 - [ ] All stats recalculate when you change a rating or progress.
 
 ## Layout and visual design
@@ -137,7 +140,7 @@ A user has many collections (series); a collection has many entries; feed posts 
 
 | Table | Main columns |
 | --- | --- |
-| users | id, username (unique, ignoring capitals), password\_hash, bio, created\_at |
+| users | id, username (unique, ignoring capitals), password\_hash, bio, avatar and banner (JPEG files), avatar\_at and banner\_at (upload times), created\_at |
 | collections | id, user\_id, name, category (anime / western), cover\_url, cover\_color, created\_at, deleted\_at |
 | entries | id, collection\_id, source (anilist / tmdb / books), external\_id, type (anime / manga / novel / movie / tv / book), title, season, cover\_url, status, rating (1 to 10, nullable), progress, progress\_unit (episode / chapter / volume / book), latest\_released (for anime, the total number of episodes; empty if unknown), release\_status (from AniList), note, deleted\_at |
 | anilist\_cache | anilist\_id, data (JSON: the title and the ids it links to), fetched\_at. Reused for 1 day if RELEASING or NOT\_YET\_RELEASED, otherwise 7 days. Shared by all users |
