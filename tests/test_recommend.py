@@ -7,7 +7,7 @@ from app import anilist
 from app.models import ApiCache, Collection, Entry, EntryGenre, User, db
 from tests import app
 
-from backfill_genres import backfill
+from scripts.backfill_genres import backfill
 
 
 def media(id, *genres):

@@ -94,7 +94,7 @@ For you:
 - [ ] **Next episode:** for anime you are Watching, until your progress reaches that episode.
 - [ ] **New chapters** / **New volumes:** for manga and light novels you are Reading, when more is out than your progress: “You’re on chapter 136, 5 new”. Only the newest count is shown, and it goes away when you catch up.
 - [ ] Unread posts have a dot; the Releases menu item shows the unread count. “Open in library” opens the series and marks the post read.
-- [ ] The app checks every title in any library each hour while it runs (check_news.py does it by hand). AniList answers are reused for up to a day, or until the next episode has aired; MangaDex counts for up to a day. Running it again never adds a post twice.
+- [ ] The app checks every title in any library each hour while it runs (`python -m scripts.check_news` does it by hand). AniList answers are reused for up to a day, or until the next episode has aired; MangaDex counts for up to a day. Running it again never adds a post twice.
 - [ ] Ongoing manga get their chapter count from MangaDex, which can lag, so progress may go past it. Ongoing light novels have no count.
 - [ ] Side panel on every page: **Waiting for you** (unread chapters by series) and **Coming up** (upcoming releases from your library). On narrow screens both are hidden and only the search box stays, at the top.
 - [ ] The app checks the APIs on a schedule (for example hourly) and creates feed posts from what changed.

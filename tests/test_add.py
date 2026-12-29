@@ -7,7 +7,7 @@ from app import anilist
 from app.models import AnilistCache, ApiCache, Collection, Entry, db
 from tests import app
 
-from update_released import update
+from scripts.update_released import update
 
 
 def media(id, type, format, links=()):

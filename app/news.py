@@ -121,7 +121,7 @@ _starting = threading.Lock()
 def start_hourly_check():
     """Checks now and then every hour, for as long as the app runs. Calling it again does nothing."""
     # shortcut: each server process checks for itself. Posts can't double, but AniList is asked more often;
-    # with several processes, set NEWS_JOB=off and run check_news.py from the host's own scheduler.
+    # with several processes, set NEWS_JOB=off and run scripts.check_news from the host's own scheduler.
     with _starting:
         if not _scheduler.running:
             _scheduler.add_job(_check_quietly, "interval", hours=1, next_run_time=datetime.now(timezone.utc))

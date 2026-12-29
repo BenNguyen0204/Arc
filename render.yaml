@@ -4,8 +4,8 @@ services:
     name: arc
     runtime: python
     plan: free
-    # create_tables.py only adds what is missing, so running it on every deploy is safe.
-    buildCommand: pip install -r requirements.txt && python create_tables.py
+    # scripts/create_tables.py only adds what is missing, so running it on every deploy is safe.
+    buildCommand: pip install -r requirements.txt && python -m scripts.create_tables
     # One process, because each process runs its own hourly news check. Threads let it serve several visitors at once.
     startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4
     healthCheckPath: /login
@@ -23,7 +23,7 @@ services:
   #   plan: 0.5c-512mb
   #   schedule: "0 * * * *"
   #   buildCommand: pip install -r requirements.txt
-  #   startCommand: python check_news.py
+  #   startCommand: python -m scripts.check_news
   #   envVars:
   #     - key: DATABASE_URL
   #       sync: false

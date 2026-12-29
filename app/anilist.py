@@ -182,7 +182,7 @@ def recommendations(genre, owned, wanted=20):
 
 
 def genres_by_id(external_ids):
-    """Genres for titles already saved: {external_id: [genre, ...]}. For backfill_genres.py."""
+    """Genres for titles already saved: {external_id: [genre, ...]}. For scripts/backfill_genres.py."""
     return {
         str(media["id"]): media["genres"]
         for media in _fetch(GENRES_BY_ID, ids=[int(i) for i in external_ids])

@@ -7,8 +7,8 @@ from app import anilist
 from app.models import AnilistCache, Collection, Entry, User, db
 from tests import app
 
-import fix_series
-from create_tables import create
+from scripts import fix_series
+from scripts.create_tables import create
 
 
 def media(id, title, type, format, year, *links, english=None):

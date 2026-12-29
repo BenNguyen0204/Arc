@@ -11,3 +11,11 @@
 - One feature per task.
 - Explain changes simply.
 - Commit under my name not claude
+
+## Writing docs (README, docs/, comments)
+- Keep it as simple as possible. Plain English, short sentences, no jargon.
+- README only has: what it is (1–2 lines), a screenshot, how to run it, and the stack. Nothing else unless I ask.
+- Use short bullet lists, not long paragraphs.
+- Don't list every file or script. Only mention what someone needs to run the app.
+- Put extra detail in docs/ only if it's really needed.
+- When code changes, update the docs in the same commit, but don't make them longer than they need to be.
