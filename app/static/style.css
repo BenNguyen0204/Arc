@@ -373,17 +373,21 @@ select.dropped { color: #B23A3A; }
 
 /* Profile */
 .banner { display: block; width: 100%; height: 170px; background: var(--violet); fill: none; object-fit: cover; }
+.picture { display: block; width: 100%; padding: 0; border: 0; background: transparent; }
+.picture:hover > * { filter: brightness(0.9); }
+.picture:focus-visible { outline-color: var(--ink); outline-offset: -3px; }
 .profile { padding: 0 20px 20px; border-bottom: 1px solid var(--line); }
 .avatar { flex-shrink: 0; object-fit: cover; }
-.profile .avatar { position: relative; width: 120px; height: 120px; margin-top: -60px; border: 4px solid var(--surface); font: 800 48px var(--heading); }
+.profile .picture { position: relative; width: 120px; margin-top: -60px; border-radius: 50%; }
+.profile .avatar { width: 120px; height: 120px; border: 4px solid var(--surface); font: 800 48px var(--heading); }
 .profile h1 { margin-top: 12px; padding: 0; border: 0; font-size: 28px; overflow-wrap: anywhere; }
 .profile p, .stats p { margin: 4px 0 0; color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
-.profile summary { width: max-content; color: var(--violet); font-size: 14px; font-weight: 600; line-height: 44px; cursor: pointer; }
-.profile form { display: flex; gap: 8px; margin-top: 0; margin-bottom: 12px; }
-.profile input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 1px solid #9A95AA; border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 16px; }
-.profile .image-error { color: #B3261E; font-weight: 600; }
-.profile .primary { width: auto; height: 44px; margin: 0; padding: 0 18px; font-size: 14px; }
-.counts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-bottom: 8px; color: var(--muted); font-size: 15px; }
+#edit-dialog form { justify-content: flex-start; margin-top: 12px; }
+#edit-dialog label { margin-top: 8px; }
+#edit-dialog input { display: block; width: 100%; height: 46px; margin: 6px 0 12px; padding: 0 12px; border: 1px solid #9A95AA; border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 16px; }
+#edit-dialog form:last-of-type { justify-content: flex-end; }
+#edit-dialog .toast { color: #FFFFFF; }
+.counts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 8px; color: var(--muted); font-size: 15px; }
 .counts strong, .legend strong { color: var(--ink); }
 .stats { padding: 20px; }
 .stats + .stats { border-top: 1px solid var(--line); }

@@ -102,7 +102,7 @@ For you:
 ## Profile
 
 - [ ] Banner, avatar, name (the username) and a one-line bio you can edit, up to 160 characters.
-- [ ] Profile picture and background from your computer. The browser crops them (400×400 and 1280×340) and turns them into JPEG before uploading; at most 1 MB each. They are kept in the database, because Render’s free tier doesn’t keep files. Without one, the initial and the drawn banner show.
+- [ ] Profile picture and background from your computer, by clicking the picture itself (only the file box opens) or its button in the Edit profile popup, which also holds the bio. The browser crops them (400×400 and 1280×340) and turns them into JPEG before uploading; at most 1 MB each. They are kept in the database, because Render’s free tier doesn’t keep files. Without one, the initial and the drawn banner show.
 - [ ] Headline counts: series, entries logged, entries finished.
 - [ ] **How you rate:** a bar chart of how many entries got each score from 1 to 10, plus your overall average.
 - [ ] **What you log:** a bar split by type (Anime, Manga, Light novel, TV, Films, Books) with counts, and total manga chapters read.

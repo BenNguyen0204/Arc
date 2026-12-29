@@ -2,6 +2,7 @@
 {% from "_ring.html" import ring %}
 {% block title %}Profile{% endblock %}
 {% block content %}
+<button type="button" class="picture" data-picks="banner" aria-label="Change background" title="Change background">
 {% if current_user.banner_at %}
 <img class="banner" src="{{ url_for('profile_image', kind='banner', v=current_user.banner_at.timestamp()) }}" alt="">
 {% else %}
@@ -11,27 +12,12 @@
   <path d="M520 190 A90 90 0 0 1 700 190" stroke="#FFB8A6" stroke-width="16"></path>
 </svg>
 {% endif %}
+</button>
 <div class="profile">
-  {% include "_avatar.html" %}
+  <button type="button" class="picture" data-picks="avatar" aria-label="Change profile picture" title="Change profile picture">{% include "_avatar.html" %}</button>
   <h1>{{ current_user.username }}</h1>
   <p>{{ current_user.bio or "No bio yet." }}</p>
-  <details>
-    <summary>Edit profile</summary>
-    {% for kind, name, width, height, saved in [
-      ("avatar", "profile picture", 400, 400, current_user.avatar_at), ("banner", "background", 1280, 340, current_user.banner_at)
-    ] %}
-    <form class="series-edit" method="post" action="{{ url_for('save_profile_image', kind=kind) }}" data-width="{{ width }}" data-height="{{ height }}">
-      <input type="file" accept="image/*" aria-label="Choose a {{ name }}" hidden>
-      <button type="button" data-choose>{{ "Change" if saved else "Add" }} {{ name }}</button>
-      {% if saved %}<button name="remove" value="1">Remove {{ name }}</button>{% endif %}
-    </form>
-    {% endfor %}
-    <p class="image-error" id="image-error" role="alert"></p>
-    <form method="post" action="{{ url_for('save_bio') }}">
-      <input name="bio" value="{{ current_user.bio or '' }}" aria-label="Your bio" placeholder="One line about you" maxlength="{{ bio_length }}" autocomplete="off">
-      <button class="primary" data-saving="Saving…">Save</button>
-    </form>
-  </details>
+  <div class="series-edit"><button type="button" id="edit-profile">Edit profile</button></div>
   <div class="counts">
     <span><strong>{{ totals.series }}</strong> series</span>
     <span><strong>{{ totals.entries }}</strong> {{ "entry" if totals.entries == 1 else "entries" }} logged</span>
@@ -78,5 +64,24 @@
   {{ ring(series.average, series.cover_color) }}
 </a>
 {% endfor %}
+<dialog id="edit-dialog" aria-labelledby="edit-title">
+  <h2 id="edit-title">Edit profile</h2>
+  {% for kind, name, width, height, saved in [
+    ("avatar", "profile picture", 400, 400, current_user.avatar_at), ("banner", "background", 1280, 340, current_user.banner_at)
+  ] %}
+  <form method="post" action="{{ url_for('save_profile_image', kind=kind) }}" data-image="{{ kind }}" data-width="{{ width }}" data-height="{{ height }}">
+    <input type="file" accept="image/*" aria-label="Choose a {{ name }}" hidden>
+    <button type="button" data-picks="{{ kind }}">{{ "Change" if saved else "Add" }} {{ name }}</button>
+    {% if saved %}<button name="remove" value="1" aria-label="Remove {{ name }}">Remove</button>{% endif %}
+  </form>
+  {% endfor %}
+  <form method="post" action="{{ url_for('save_bio') }}">
+    <label>Bio
+      <input name="bio" value="{{ current_user.bio or '' }}" placeholder="One line about you" maxlength="{{ bio_length }}" autocomplete="off">
+    </label>
+    <button formmethod="dialog">Cancel</button>
+    <button class="primary" data-saving="Saving…">Save</button>
+  </form>
+</dialog>
 <script src="{{ url_for('static', filename='profile.js') }}"></script>
 {% endblock %}

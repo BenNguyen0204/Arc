@@ -1,6 +1,18 @@
 // Profile picture and background: pick a file, crop and shrink it here, then upload it.
 // Redrawing it also drops hidden photo details, such as where it was taken.
-const imageError = document.getElementById("image-error");
+const editDialog = document.getElementById("edit-dialog");
+document.getElementById("edit-profile").addEventListener("click", () => editDialog.showModal());
+
+// A short message at the bottom. An open dialog covers the page, so then it goes inside the dialog.
+function say(text, role) {
+  document.querySelector(".toast")?.remove();
+  const toast = document.createElement("p");
+  toast.className = "toast";
+  toast.role = role;
+  toast.textContent = text;
+  if (role === "status") toast.style.animation = "none"; // stays until the upload is done
+  (editDialog.open ? editDialog : document.body).append(toast);
+}
 
 async function shrink(file, width, height) {
   const picture = await createImageBitmap(file); // fails if the browser can't read the file
@@ -17,18 +29,19 @@ async function shrink(file, width, height) {
   return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
 }
 
-for (const button of document.querySelectorAll("[data-choose]")) {
-  const { form } = button;
+// The pictures themselves and the buttons in Edit profile all open the same file box.
+for (const button of document.querySelectorAll("[data-picks]")) {
+  button.addEventListener("click", () => document.querySelector(`[data-image="${button.dataset.picks}"] [type=file]`).click());
+}
+
+for (const form of document.querySelectorAll("[data-image]")) {
   const input = form.querySelector("[type=file]");
-  button.addEventListener("click", () => input.click());
   input.addEventListener("change", async () => {
     const file = input.files[0];
     input.value = ""; // so picking the same file again works
     if (!file) return;
-    const label = button.textContent;
-    imageError.textContent = "";
-    button.disabled = true;
-    button.textContent = "Saving…";
+    input.disabled = true; // one upload at a time
+    say("Saving…", "status");
     let problem = "Couldn’t open that file. Try a JPG or PNG picture.";
     try {
       const image = await shrink(file, Number(form.dataset.width), Number(form.dataset.height));
@@ -40,9 +53,8 @@ for (const button of document.querySelectorAll("[data-choose]")) {
       if (!response.ok || response.redirected) throw new Error(response.status);
       location.reload();
     } catch {
-      imageError.textContent = problem;
-      button.disabled = false;
-      button.textContent = label;
+      say(problem, "alert");
+      input.disabled = false;
     }
   });
 }
