@@ -14,6 +14,8 @@ app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ["DATABASE_URL"]
 # Stops other websites from sending forms as the logged-in user.
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+# Render sets RENDER and always uses https. Locally there is only http, where a secure cookie would block logging in.
+app.config["SESSION_COOKIE_SECURE"] = "RENDER" in os.environ
 db.init_app(app)
 
 login_manager = LoginManager(app)

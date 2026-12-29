@@ -155,7 +155,7 @@ A user has many collections (series); a collection has many entries; feed posts 
 - [ ] **Safe delete:** a confirmation that names the item, the request sends the exact id of the clicked item, the server checks ownership, rows are soft-deleted (`deleted_at`) with Undo for 5 seconds, and the list reloads from the server after every create and delete.
 - [ ] **Backups:** automatic database backups or a weekly export.
 - [ ] **Accessibility:** real buttons and inputs, labels on icon buttons and text fields, 44 px touch targets, 4.5:1 text contrast, works at phone width.
-- [ ] **Deployment:** Render with gunicorn, `debug` off, free-tier wake-up delay noted in the README.
+- [ ] **Deployment:** Render with gunicorn, set up in `render.yaml`, `debug` off. The hourly news check only runs while the free app is awake.
 - [ ] **Honesty in the repo:** README says AI helped build it and what was done by hand.
 
 ## Open questions

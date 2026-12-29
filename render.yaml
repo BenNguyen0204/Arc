@@ -1,0 +1,31 @@
+# Tells Render how to run Arc: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: arc
+    runtime: python
+    plan: free
+    # create_tables.py only adds what is missing, so running it on every deploy is safe.
+    buildCommand: pip install -r requirements.txt && python create_tables.py
+    # One process, because each process runs its own hourly news check. Threads let it serve several visitors at once.
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4
+    healthCheckPath: /login
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Render asks for it, so it never ends up in this file
+      - key: SECRET_KEY
+        generateValue: true
+
+  # Checks for news every hour even while the free web service sleeps. Render has no free cron jobs
+  # (at least $1 a month), so this is off. To use it, uncomment it and add NEWS_JOB with value "off" above.
+  # - type: cron
+  #   name: arc-news
+  #   runtime: python
+  #   plan: 0.5c-512mb
+  #   schedule: "0 * * * *"
+  #   buildCommand: pip install -r requirements.txt
+  #   startCommand: python check_news.py
+  #   envVars:
+  #     - key: DATABASE_URL
+  #       sync: false
+  #     - key: SECRET_KEY
+  #       generateValue: true
