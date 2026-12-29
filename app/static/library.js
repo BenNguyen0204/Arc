@@ -18,6 +18,9 @@ function filter() {
     row.hidden = !row.dataset.name.toLowerCase().includes(q);
     if (!row.hidden) shown++;
   }
+  // Names that start with the text come first. Inside each group the chosen sort stays.
+  const starts = (row) => row.dataset.name.toLowerCase().startsWith(q);
+  noMatch?.before(...[...rows].sort((a, b) => starts(b) - starts(a)));
   if (noMatch) {
     noMatch.hidden = shown > 0;
     document.getElementById("no-match-q").textContent = input.value.trim();

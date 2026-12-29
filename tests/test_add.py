@@ -71,8 +71,12 @@ class AddTest(unittest.TestCase):
         self.assertEqual(self.fetch.call_count, 1)
 
     def test_suggestions_link_to_one_title_and_add_nothing(self):
-        page = self.call(self.ana, "GET", "/suggest", query_string={"q": "title"}).text
+        response = self.call(self.ana, "GET", "/suggest", query_string={"q": "title"})
+        page = response.text
+        self.assertEqual(response.headers["Cache-Control"], "private, max-age=300")
         self.assertIn("/add?q=title&amp;id=4", page)
+        for label in ("TV · 2001", "Movie · 2003", "Novel · 2004", "Manga · 2005"):
+            self.assertIn(label, page)
         self.assertEqual(Entry.query.count(), 0)
         picked = self.call(self.ana, "GET", "/add?q=title&id=4").text
         self.assertIn("Title 4", picked)
@@ -84,11 +88,17 @@ class AddTest(unittest.TestCase):
         self.assertEqual(self.call(self.ana, "GET", "/suggest?q=t").status_code, 400)
         self.assertEqual(self.call(app.test_client(), "GET", "/suggest?q=title").status_code, 302)
         self.fetch.side_effect = anilist.AniListError
-        self.assertEqual(self.call(self.ana, "GET", "/suggest?q=title").status_code, 502)
+        failed = self.call(self.ana, "GET", "/suggest?q=title")
+        self.assertEqual(failed.status_code, 502)
+        self.assertNotIn("Cache-Control", failed.headers)  # trying again must really try again
+
+    def test_suggestions_without_a_match(self):
+        self.fetch.side_effect = lambda *args, **kwargs: []
+        self.assertIn("No results", self.call(self.ana, "GET", "/suggest?q=zzzz").text)
 
     def test_old_cache_is_refreshed_or_used_when_anilist_is_down(self):
         anilist.search("title")
-        row = db.session.get(ApiCache, "search:v2:title")
+        row = db.session.get(ApiCache, "search:v3:title")
         row.fetched_at -= timedelta(days=2)
         db.session.commit()
         self.fetch.side_effect = anilist.AniListError

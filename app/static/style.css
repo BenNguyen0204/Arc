@@ -216,7 +216,7 @@ h1 { padding: 16px 20px; border-bottom: 1px solid var(--line); font-size: 24px; 
 main .search { margin: 12px 20px; }
 .search:focus-within { outline: 3px solid var(--violet); outline-offset: 2px; }
 .search input:focus-visible { outline: none; }
-main .error { margin: 0; padding: 16px 20px; color: #B3261E; font-weight: 600; }
+main .error, .suggestions .error { margin: 0; padding: 16px 20px; color: #B3261E; font-weight: 600; }
 main h2 { padding: 20px 20px 4px; font-size: 18px; }
 
 .titles { margin: 0; padding: 0; list-style: none; }

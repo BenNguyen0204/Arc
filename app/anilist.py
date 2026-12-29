@@ -1,5 +1,5 @@
 """AniList search. Everything here returns titles in one shared format:
-source, external_id, title, type, year, cover_url, cover_color, genres, latest_released,
+source, external_id, title, type, format (text such as "TV" or "Novel"), year, cover_url, cover_color, genres, latest_released,
 release_status (AniList's status, such as RELEASING), released (False if it isn't out yet),
 start_date (text such as "Oct 2027", or None)."""
 import json
@@ -32,7 +32,8 @@ TOP_ANIME = """query ($popularity: Int, $genres: [String], $page: Int) { Page(pa
 TOTALS = {"anime": "episodes", "manga": "chapters", "novel": "volumes"}
 GENRES_BY_ID = "query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id genres } } }"
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
-FORMATS = {"TV_SHORT": "TV short", "MOVIE": "Movie", "SPECIAL": "Special"}
+FORMATS = {"TV_SHORT": "TV short", "MOVIE": "Movie", "SPECIAL": "Special",
+           "MANGA": "Manga", "NOVEL": "Novel", "ONE_SHOT": "One-shot"}
 # Same story only: spin-offs, side stories, recaps, CHARACTER and OTHER links are left out.
 SAME_SERIES = {"PREQUEL", "SEQUEL", "SOURCE", "ADAPTATION"}
 # Links towards the main story. AniList uses PARENT on a side story, spin-off or recap to point at the main one.
@@ -47,7 +48,7 @@ class AniListError(Exception):
 
 def search(text):
     text = " ".join(text.lower().split())[:100]
-    return _cached(f"search:v2:{text}", lambda: [_title(m) for m in _fetch(SEARCH, search=text) if _is_entry(m)])
+    return _cached(f"search:v3:{text}", lambda: [_title(m) for m in _fetch(SEARCH, search=text) if _is_entry(m)])
 
 
 def titles(external_ids, fresh=False):
@@ -158,7 +159,6 @@ def _load_top(popularity, genre=None, page=1):
     rows = [
         {
             **_title(media),
-            "format": FORMATS.get(media["format"], media["format"]),
             "score": (media["averageScore"] or 0) / 10,
         }
         for media in _fetch(TOP_ANIME, popularity=popularity, genres=[genre] if genre else None, page=page)
@@ -303,6 +303,7 @@ def _title(media):
         "external_id": str(media["id"]),
         "title": (media["title"]["english"] or media["title"]["romaji"]).strip(),
         "type": kind,
+        "format": FORMATS.get(media["format"], media["format"]) or kind.title(),  # AniList may not know it yet
         "year": media["startDate"]["year"],
         "cover_url": media["coverImage"]["large"],
         "cover_color": media["coverImage"]["color"],

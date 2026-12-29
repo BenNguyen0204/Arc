@@ -48,7 +48,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] Each row shows a small poster, the score ring, the name, the kinds of entries it holds and how many are rated.
 - [ ] The score ring fills in proportion to the series average out of 10.
 - [ ] A **New** badge shows when the series has unread news or new chapters past your progress.
-- [ ] Search box filters the list by name as you type; no match shows a message and a Clear search button.
+- [ ] Search box filters the list by name as you type, from the first letter; names that start with the text come first, then names that contain it; no match shows a message and a Clear search button.
 - [ ] Sort: Top rated, A to Z (ignoring a leading “The”), Most entries, Recently added.
 - [ ] A “…” menu on each row has “Remove from library”.
 - [ ] Clicking a row opens the series page, with a back button to the library.
@@ -68,7 +68,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 
 ## Search suggestions
 
-- [ ] Typing in the global search or the “Add to library” search lists up to 8 matching titles under the box, each with its poster, type and year. Clicking one shows only that title with its Add button; nothing is added by the click itself. Enter shows all results.
+- [ ] Typing in the global search or the “Add to library” search lists up to 8 matching titles under the box, each with its poster, format (TV, Movie, Manga, Novel) and year. It starts at 2 letters, after a 300 ms pause; a new letter cancels the request before it. Results are reused for 5 minutes in the browser and 1 day on the server. Clicking one shows only that title with its Add button; nothing is added by the click itself. Enter shows all results. Arrow keys move through the list, Enter picks, Esc closes it. No match shows “No results”; an AniList failure or rate limit shows a short error.
 
 ## Add to library checklist
 

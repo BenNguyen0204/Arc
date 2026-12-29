@@ -483,7 +483,10 @@ def suggest():
         results = anilist.search(q)[:8]
     except anilist.AniListError:
         abort(502)
-    return render_template("_suggestions.html", q=q, results=results)
+    response = make_response(render_template("_suggestions.html", q=q, results=results))
+    response.cache_control.private = True
+    response.cache_control.max_age = 300  # the browser reuses it when you type back and forth
+    return response
 
 
 @app.post("/collections")

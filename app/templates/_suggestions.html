@@ -4,11 +4,11 @@
   <li>
     <a class="title-row" href="{{ url_for('add', q=q, id=t.external_id) }}">
       <img src="{{ t.cover_url }}" alt="">
-      {% include "_title_name.html" %}
+      <span>{{ t.title }}<small>{{ t.format }}{% if t.year %} · {{ t.year }}{% endif %}</small></span>
     </a>
   </li>
   {% endfor %}
 </ul>
 {% else %}
-<p class="empty">Nothing found for “{{ q }}”.</p>
+<p class="empty" role="status">No results</p>
 {% endif %}
