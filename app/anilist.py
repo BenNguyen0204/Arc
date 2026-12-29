@@ -28,6 +28,10 @@ PAGE_SIZE = 50  # the most AniList allows
 TOP_ANIME = """query ($popularity: Int, $genres: [String], $page: Int) { Page(page: $page, perPage: 50) {
   media(type: ANIME, sort: SCORE_DESC, popularity_greater: $popularity, isAdult: false, genre_in: $genres) {
     %s averageScore } } }""" % FIELDS
+RELEASES = """query ($status: MediaStatus, $season: MediaSeason, $year: Int) { Page(perPage: 50) {
+  media(type: ANIME, status: $status, season: $season, seasonYear: $year, sort: POPULARITY_DESC, isAdult: false) {
+    %s nextAiringEpisode { episode airingAt } } } }""" % FIELDS
+SEASONS = ["WINTER", "SPRING", "SUMMER", "FALL"]
 # The AniList field that holds the total for each type. AniList leaves it empty while a series is ongoing.
 TOTALS = {"anime": "episodes", "manga": "chapters", "novel": "volumes"}
 GENRES_BY_ID = "query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids) { id genres } } }"
@@ -117,7 +121,7 @@ def top_anime(genre=None):
     ok is False when AniList failed: rows are then the last saved list, or empty if there is none.
     Each row is the shared title format plus format and score (out of 10).
     """
-    return _cached_half_day(
+    return _cached_list(
         f"top:anime:{genre}" if genre else "top:anime", lambda: _load_top(popularity=50000, genre=genre)
     )
 
@@ -129,7 +133,7 @@ def recommendations(genre, owned, wanted=20):
     """
     rows, seen, all_ok, page = [], set(owned), True, 1
     while True:
-        titles, _, ok = _cached_half_day(
+        titles, _, ok = _cached_list(
             f"recommend:anime:{genre}:{page}", lambda: _load_top(popularity=30000, genre=genre, page=page)
         )
         all_ok = all_ok and ok
@@ -152,7 +156,38 @@ def genres_by_id(external_ids):
 
 def anime_genres():
     """Genre names for the filter. Empty if AniList failed and none are saved."""
-    return _cached_half_day("genres:anime", _load_genres)[0]
+    return _cached_list("genres:anime", _load_genres)[0]
+
+
+def airing_this_season():
+    """Most popular anime airing now that started this season. Returns the same as top_anime.
+
+    Each row is the shared title format plus next_episode: {number, airs_at (seconds since 1970)}, or None.
+    """
+    return _cached_list("releases:airing", _load_airing, hours=6)
+
+
+def coming_soon():
+    """Most popular anime that aren't out yet, in the same format as airing_this_season."""
+    return _cached_list("releases:soon", lambda: _load_releases(status="NOT_YET_RELEASED"), hours=6)
+
+
+def _load_airing():
+    now = datetime.now(timezone.utc)
+    # By calendar quarter. AniList files December starts under winter, but most shows on air then are fall ones.
+    return _load_releases(status="RELEASING", season=SEASONS[(now.month - 1) // 3], year=now.year)
+
+
+def _load_releases(**filters):
+    rows = []
+    for media in _fetch(RELEASES, **filters):
+        if _is_entry(media):
+            next = media["nextAiringEpisode"]
+            rows.append({**_title(media),
+                         "next_episode": next and {"number": next["episode"], "airs_at": next["airingAt"]}})
+    if not rows:
+        raise AniListError("empty list")
+    return rows[:30]
 
 
 def _load_top(popularity, genre=None, page=1):
@@ -179,7 +214,7 @@ def _load_genres():
 _top_retry_at = 0
 
 
-def _cached_half_day(key, load):
+def _cached_list(key, load, hours=12):
     def load_unless_waiting():
         # After a failure wait a minute, so visitors don't each sit through a slow timeout.
         global _top_retry_at
@@ -192,7 +227,7 @@ def _cached_half_day(key, load):
             raise AniListError from error
 
     try:
-        return _cached_with_age(key, load_unless_waiting, timedelta(hours=12))
+        return _cached_with_age(key, load_unless_waiting, timedelta(hours=hours))
     except AniListError:
         return [], None, False
 

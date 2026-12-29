@@ -83,8 +83,11 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 
 A timeline of news, newest first, that updates as soon as a new season, episode, chapter or volume is announced or released.
 
-- [ ] Top tabs: **From my library** (only series you have) and **Everything**.
-- [ ] Filter pills: **All**, **Out now**, **Upcoming**.
+- [ ] Top tabs, kept in the address: **For you** (news about series you have; placeholder for now) and **All releases** (works without login, and is where visitors start).
+- [ ] All releases has two pills, each the 30 most popular anime from AniList, saved for 6 hours: **Airing this season** (RELEASING, started this calendar quarter) and **Coming soon** (NOT_YET_RELEASED). Each row shows the poster, title, format, up to 3 genres, the next episode in local time or the start date (“Date not announced” if unknown), and “Add to library” or “In your library”. If AniList fails, the saved list stays with a short message.
+
+For you, still to build:
+
 - [ ] Each post shows the series avatar, series name, kind of news (Announcement, New chapter, Airing, New volume), how long ago, a title and one or two lines of detail.
 - [ ] Posts about your own reading are personal: “You are on chapter 136, so 5 chapters are waiting.”
 - [ ] Unread posts from your library have a dot; the Releases menu item shows the unread count.

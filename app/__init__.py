@@ -29,7 +29,7 @@ def load_user(user_id):
 @app.before_request
 def require_login():
     # Every page is private unless listed here, so a new page can't be left open by mistake.
-    if request.endpoint not in ("discover", "login", "signup", "static") and not current_user.is_authenticated:
+    if request.endpoint not in ("discover", "releases", "login", "signup", "static") and not current_user.is_authenticated:
         return login_manager.unauthorized()
 
 

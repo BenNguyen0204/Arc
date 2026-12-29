@@ -2,5 +2,24 @@
 {% block title %}Releases{% endblock %}
 {% block content %}
 <h1>Releases</h1>
-<p class="empty">No releases yet.</p>
+<div class="tabs" role="tablist" aria-label="Releases">
+  {% for key, label in tabs.items() %}
+  <button role="tab" id="tab-{{ key }}" form="tab-form" name="tab" value="{{ key }}" aria-selected="{{ 'true' if key == tab else 'false' }}"{% if key == tab %} aria-controls="releases"{% endif %}><span>{{ label }}</span></button>
+  {% endfor %}
+</div>
+<form id="tab-form"></form>
+<div role="tabpanel" id="releases" aria-labelledby="tab-{{ tab }}">
+  {% if tab == "all" %}
+  <form class="chips" role="group" aria-label="Which releases">
+    <input type="hidden" name="tab" value="all">
+    {% for key, (label, _) in lists.items() %}
+    <button name="show" value="{{ key }}" aria-pressed="{{ 'true' if key == show else 'false' }}">{{ label }}</button>
+    {% endfor %}
+  </form>
+  {% include "_top_list.html" %}
+  <script src="{{ url_for('static', filename='local-time.js') }}"></script>
+  {% else %}
+  <p class="empty">News about the series in your library will show up here. For now, see All releases.</p>
+  {% endif %}
+</div>
 {% endblock %}

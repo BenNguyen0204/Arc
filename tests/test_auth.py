@@ -23,7 +23,7 @@ class AuthTest(unittest.TestCase):
 
     def test_pages_need_login(self):
         client = app.test_client()
-        for path in ("/releases", "/library", "/profile"):
+        for path in ("/library", "/profile"):
             response = self.call(client, "GET", path)
             self.assertEqual(response.status_code, 302)
             self.assertTrue(response.location.startswith("/login"))

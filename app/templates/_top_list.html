@@ -15,9 +15,10 @@
     {% if ranked %}<div class="rank">{{ loop.index }}</div>{% endif %}
     <img src="{{ t.cover_url }}" alt="" loading="lazy">
     <span>{{ t.title }}
-      <small>{% if t.year %}{{ t.year }} · {% endif %}{{ t.format }}</small>
-      <small>{{ t.genres[:3]|join(", ") }}</small></span>
-    {{ ring(t.score) }}
+      <small>{% if t.year and not show %}{{ t.year }} · {% endif %}{{ t.format }}</small>
+      <small>{{ t.genres[:3]|join(", ") }}</small>
+      {% if show %}<small class="when">{% include "_release_when.html" %}</small>{% endif %}</span>
+    {% if not show %}{{ ring(t.score) }}{% endif %}
     <div class="action">
       {% if (t.source, t.external_id) in owned %}
       In your library

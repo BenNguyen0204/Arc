@@ -237,6 +237,7 @@ a.title-row:hover, label.title-row:hover { background: var(--bg); }
 .title-row > span { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
 .suggestions .title-row > span { font-size: 15px; }
 .title-row small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; font-weight: 400; }
+.title-row .when { color: var(--ink); font-weight: 600; }
 .title-row input { flex-shrink: 0; width: 24px; height: 24px; accent-color: var(--violet); }
 
 .title-row button {
@@ -262,10 +263,10 @@ button[data-saving]:disabled { opacity: 0.6; cursor: progress; }
 /* Tabs under a page title */
 h1:has(+ .tabs) { padding-bottom: 4px; border-bottom: 0; }
 .tabs { display: flex; border-bottom: 1px solid var(--line); }
-.tabs a { flex: 1; height: 52px; color: var(--muted); font-size: 16px; font-weight: 500; line-height: 52px; text-align: center; text-decoration: none; }
+.tabs a, .tabs button { flex: 1; height: 52px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 16px; font-weight: 500; line-height: 52px; text-align: center; text-decoration: none; }
 .tabs span { display: inline-block; height: 52px; border-bottom: 4px solid transparent; }
-.tabs a[aria-current] { color: var(--ink); font-weight: 700; }
-.tabs a[aria-current] span { border-color: var(--violet); }
+.tabs a[aria-current], .tabs [aria-selected="true"] { color: var(--ink); font-weight: 700; }
+.tabs a[aria-current] span, .tabs [aria-selected="true"] span { border-color: var(--violet); }
 .updated { margin: 0; padding: 12px 20px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 14px; }
 
 /* Filter chips */

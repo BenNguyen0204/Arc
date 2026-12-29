@@ -156,9 +156,31 @@ def fresh_page(template, **values):
     return page
 
 
+RELEASE_TABS = {"you": "For you", "all": "All releases"}
+# One line per pill: address, label, a function that returns (rows, updated_at, ok).
+RELEASE_LISTS = {
+    "airing": ("Airing this season", anilist.airing_this_season),
+    "soon": ("Coming soon", anilist.coming_soon),
+}
+
+
+@app.template_filter()
+def utc_time(seconds):
+    return datetime.fromtimestamp(seconds, timezone.utc)
+
+
 @app.get("/releases")
 def releases():
-    return render_template("releases.html")
+    # Visitors have no library, so they start on the list they can use.
+    tab = request.args.get("tab", "you" if current_user.is_authenticated else "all")
+    show = request.args.get("show", "airing")
+    if tab not in RELEASE_TABS or show not in RELEASE_LISTS:
+        abort(404)
+    page = {"tabs": RELEASE_TABS, "tab": tab, "lists": RELEASE_LISTS, "show": show}
+    if tab == "all":
+        _, get_rows = RELEASE_LISTS[show]
+        page |= top_list(*get_rows()) | {"now": datetime.now(timezone.utc).timestamp()}
+    return render_template("releases.html", **page)
 
 
 # Entry types in the order pages show them.
