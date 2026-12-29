@@ -64,7 +64,10 @@ for (const box of document.querySelectorAll("[data-controls]")) {
   control(box, "status").addEventListener("change", (event) => {
     changeControl(box, "status", event.target.value);
     const total = box.querySelector(".progress")?.dataset.total;
-    if (event.target.value === "Completed" && total) changeControl(box, "progress", total);
+    if (event.target.value === "Completed" && total) {
+      // Never down: you can be ahead of the count of a manga that is still running.
+      changeControl(box, "progress", String(Math.max(Number(total), Number(control(box, "progress").value))));
+    }
     else if (watched && event.target.value !== "Completed") changeControl(box, "progress", "0");
   });
 

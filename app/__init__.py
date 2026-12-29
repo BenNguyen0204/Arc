@@ -27,10 +27,17 @@ def load_user(user_id):
 
 
 @app.before_request
+def start_news_check():
+    # On the first visit, not on import: the scripts and the tests import the app too.
+    if os.environ.get("NEWS_JOB") != "off":
+        news.start_hourly_check()
+
+
+@app.before_request
 def require_login():
     # Every page is private unless listed here, so a new page can't be left open by mistake.
     if request.endpoint not in ("discover", "releases", "login", "signup", "static") and not current_user.is_authenticated:
         return login_manager.unauthorized()
 
 
-from app import routes  # noqa: E402,F401 - must come last, because routes.py needs `app`
+from app import news, routes  # noqa: E402,F401 - must come last, because routes.py needs `app`

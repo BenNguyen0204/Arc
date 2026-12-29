@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_news.html" import line %}
 {% block title %}Releases{% endblock %}
 {% block content %}
 <h1>Releases</h1>
@@ -9,17 +10,30 @@
 </div>
 <form id="tab-form"></form>
 <div role="tabpanel" id="releases" aria-labelledby="tab-{{ tab }}">
-  {% if tab == "all" %}
   <form class="chips" role="group" aria-label="Which releases">
-    <input type="hidden" name="tab" value="all">
-    {% for key, (label, _) in lists.items() %}
+    <input type="hidden" name="tab" value="{{ tab }}">
+    {% for key, label in pills.items() %}
     <button name="show" value="{{ key }}" aria-pressed="{{ 'true' if key == show else 'false' }}">{{ label }}</button>
     {% endfor %}
   </form>
+  {% if tab == "all" %}
   {% include "_top_list.html" %}
-  <script src="{{ url_for('static', filename='local-time.js') }}"></script>
+  {% elif not has_series %}
+  <p class="empty">Add series to your library to see their news here.</p>
   {% else %}
-  <p class="empty">News about the series in your library will show up here. For now, see All releases.</p>
+  {% for post in posts %}
+  <article class="title-row scored">
+    <img src="{{ post.series.cover_url }}" alt="" loading="lazy">
+    <span>{{ post.series.name }}{% if post.unread %} <i class="dot" role="img" aria-label="Unread"></i>{% endif %}
+      <small>{{ post.kind|capitalize }} · {{ post.created_at|ago }}</small>
+      <small class="when">{{ line(post) }}</small></span>
+    <form class="action" method="post" action="{{ url_for('open_post', post_id=post.id) }}">
+      <button aria-label="Open {{ post.series.name }} in library">Open in library</button>
+    </form>
+  </article>
+  {% else %}
+  <p class="empty">Nothing here yet. Arc looks for new seasons, episodes and chapters every hour.</p>
+  {% endfor %}
   {% endif %}
 </div>
 {% endblock %}

@@ -7,6 +7,7 @@ import os
 
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["SECRET_KEY"] = "test"
+os.environ["NEWS_JOB"] = "off"
 
 from app import app  # noqa: E402
 

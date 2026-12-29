@@ -1,5 +1,6 @@
 from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy.dialects import postgresql, sqlite
 
 # pre_ping: Neon drops idle connections, so check each one before using it.
 db = SQLAlchemy(engine_options={"pool_pre_ping": True})
@@ -7,6 +8,11 @@ db = SQLAlchemy(engine_options={"pool_pre_ping": True})
 
 def timestamp(**kwargs):
     return db.Column(db.DateTime(timezone=True), **kwargs)
+
+
+def insert(table):
+    """An INSERT that can also say what to do when the row already exists."""
+    return {"postgresql": postgresql, "sqlite": sqlite}[db.engine.dialect.name].insert(table)  # sqlite is for the tests
 
 
 def created():
@@ -47,6 +53,11 @@ UNITS = {"anime": "episode", "movie": "episode", "manga": "chapter", "novel": "v
 ONGOING = ("RELEASING", "NOT_YET_RELEASED")
 
 
+def count_may_lag(type, release_status):
+    """Chapters of a running manga are counted by MangaDex, which can be a few behind, so progress may go past them."""
+    return type == "manga" and release_status in ("RELEASING", "HIATUS")
+
+
 class Entry(db.Model):
     __tablename__ = "entries"
     __table_args__ = (db.CheckConstraint("rating BETWEEN 1 AND 10", name="rating_1_to_10"),)
@@ -85,14 +96,17 @@ class EntryGenre(db.Model):
 
 
 class FeedPost(db.Model):
+    """News about one title. Shared by everyone, so it has no user_id: news.news_for picks the ones a user should see."""
     __tablename__ = "feed_posts"
+    __table_args__ = (db.Index("feed_posts_key", "source", "external_id", "kind", "number", unique=True),)
     id = db.Column(db.Integer, primary_key=True)
     source = db.Column(db.Text, nullable=False)
-    external_id = db.Column(db.Text, nullable=False)
-    kind = db.Column(db.Text, nullable=False)  # announcement / airing / new chapter / new volume
+    external_id = db.Column(db.Text, nullable=False)  # the title in someone's library that the news is about
+    kind = db.Column(db.Text, nullable=False)  # new season / next episode / new chapters / new volumes
+    number = db.Column(db.Integer, nullable=False)  # episode, chapter or volume; for a new season, its AniList id
     title = db.Column(db.Text, nullable=False)
     body = db.Column(db.Text)
-    release_date = db.Column(db.Date)
+    release_at = timestamp()  # empty if the exact day is not known
     when = db.Column(db.Text, nullable=False)  # out / upcoming
     created_at = created()
 

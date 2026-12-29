@@ -29,7 +29,7 @@
   <fieldset class="panel" id="panel-{{ id }}" data-controls aria-label="Your tracking for {{ t.title }}" {% if not entry %}hidden disabled{% endif %}>
     <div><span aria-hidden="true">Status</span>{{ status_select(t.title, statuses_for(type), entry.status if entry else default_status(type), "status_" ~ id) }}</div>
     <div><span aria-hidden="true">Rating</span>{{ rating_dots(t.title, entry.rating if entry else none, "rating_" ~ id) }}</div>
-    {% if type in units %}{{ progress_box(t.title, units[type], entry.progress if entry else 0, total, entry.status if entry else "", t.release_status in ongoing, "progress_" ~ id) }}{% endif %}
+    {% if type in units %}{{ progress_box(t.title, units[type], entry.progress if entry else 0, total, entry.status if entry else "", t.release_status in ongoing, "progress_" ~ id, may_pass=count_may_lag(type, t.release_status)) }}{% endif %}
   </fieldset>
   {% endfor %}
   {% endfor %}

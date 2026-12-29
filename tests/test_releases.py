@@ -54,14 +54,15 @@ class ReleasesTest(unittest.TestCase):
             return page.split('aria-selected="true"')[0].rsplit('value="', 1)[1].split('"')[0]
 
         self.assertEqual(selected(self.page("/releases")), "all")  # visitors have no library
-        self.assertEqual(selected(self.page("/releases?tab=you")), "you")
+        self.assertTrue(self.call("GET", "/releases?tab=you").location.startswith("/login"))
         self.call("POST", "/signup", data={"username": "Ana", "password": "correct horse"})
-        self.fetch.reset_mock()
-        page = self.page("/releases")
+        self.assertEqual(selected(self.page("/releases")), "all")  # the library is still empty
+        page = self.page("/releases?tab=you")
         self.assertEqual(selected(page), "you")
-        self.assertIn("will show up here", page)
-        self.fetch.assert_not_called()
-        for path in ("/releases?tab=nope", "/releases?tab=all&show=nope"):
+        self.assertIn("Add series to your library to see their news here.", page)
+        self.call("POST", "/collections", data={"external_id": "1"})
+        self.assertEqual(selected(self.page("/releases")), "you")
+        for path in ("/releases?tab=nope", "/releases?tab=all&show=nope", "/releases?tab=you&show=airing"):
             self.assertEqual(self.call("GET", path).status_code, 404)
 
     def test_airing_rows(self):

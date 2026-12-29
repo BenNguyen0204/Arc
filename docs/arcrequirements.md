@@ -83,15 +83,19 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 
 A timeline of news, newest first, that updates as soon as a new season, episode, chapter or volume is announced or released.
 
-- [ ] Top tabs, kept in the address: **For you** (news about series you have; placeholder for now) and **All releases** (works without login, and is where visitors start).
+- [ ] Top tabs, kept in the address: **For you** (news about series you have) and **All releases** (works without login, and is where visitors start).
 - [ ] All releases has two pills, each the 30 most popular anime from AniList, saved for 6 hours: **Airing this season** (RELEASING, started this calendar quarter) and **Coming soon** (NOT_YET_RELEASED). Each row shows the poster, title, format, up to 3 genres, the next episode in local time or the start date (“Date not announced” if unknown), and “Add to library” or “In your library”. If AniList fails, the saved list stays with a short message.
 
-For you, still to build:
+For you:
 
-- [ ] Each post shows the series avatar, series name, kind of news (Announcement, New chapter, Airing, New volume), how long ago, a title and one or two lines of detail.
-- [ ] Posts about your own reading are personal: “You are on chapter 136, so 5 chapters are waiting.”
-- [ ] Unread posts from your library have a dot; the Releases menu item shows the unread count.
-- [ ] “Open in library” opens that series and marks the post read; for series you don’t have, “Add to library”.
+- [ ] Needs login. It is the first tab when your library has series; otherwise All releases is. An empty library says “Add series to your library to see their news here.”
+- [ ] Each post shows the series poster, series name, kind of news, how long ago, one line of detail and “Open in library”. Newest first, with pills **All**, **Out now** and **Upcoming**.
+- [ ] **New season:** AniList lists a sequel that isn’t out yet and that you don’t have.
+- [ ] **Next episode:** for anime you are Watching, until your progress reaches that episode.
+- [ ] **New chapters** / **New volumes:** for manga and light novels you are Reading, when more is out than your progress: “You’re on chapter 136, 5 new”. Only the newest count is shown, and it goes away when you catch up.
+- [ ] Unread posts have a dot; the Releases menu item shows the unread count. “Open in library” opens the series and marks the post read.
+- [ ] The app checks every title in any library each hour while it runs (check_news.py does it by hand). AniList answers are reused for up to a day, or until the next episode has aired; MangaDex counts for up to a day. Running it again never adds a post twice.
+- [ ] Ongoing manga get their chapter count from MangaDex, which can lag, so progress may go past it. Ongoing light novels have no count.
 - [ ] Side panel on every page: **Waiting for you** (unread chapters by series) and **Coming up** (upcoming releases from your library). On narrow screens both are hidden and only the search box stays, at the top.
 - [ ] The app checks the APIs on a schedule (for example hourly) and creates feed posts from what changed.
 
@@ -138,7 +142,7 @@ A user has many collections (series); a collection has many entries; feed posts 
 | entries | id, collection\_id, source (anilist / tmdb / books), external\_id, type (anime / manga / novel / movie / tv / book), title, season, cover\_url, status, rating (1 to 10, nullable), progress, progress\_unit (episode / chapter / volume / book), latest\_released (for anime, the total number of episodes; empty if unknown), release\_status (from AniList), note, deleted\_at |
 | anilist\_cache | anilist\_id, data (JSON: the title and the ids it links to), fetched\_at. Reused for 1 day if RELEASING or NOT\_YET\_RELEASED, otherwise 7 days. Shared by all users |
 | entry\_genres | entry\_id, genre (one row per genre, from AniList) |
-| feed\_posts | id, source, external\_id, kind (announcement / airing / new chapter / new volume), title, body, release\_date, when (out / upcoming), created\_at |
+| feed\_posts | id, source, external\_id (the title in the library), kind (new season / next episode / new chapters / new volumes), number (episode, chapter or volume; for a new season its AniList id), title, body, release\_at, when (out / upcoming), created\_at. Unique on source, external\_id, kind and number. Shared by all users |
 | post\_reads | user\_id, post\_id, read\_at |
 
 ## Non-functional

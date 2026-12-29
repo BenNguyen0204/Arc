@@ -1,7 +1,7 @@
-{# When a title airs. local-time.js turns the UTC time into the reader's own. #}
+{# When a title airs. #}
+{% from "_news.html" import air_time %}
 {% if show == "airing" and t.next_episode %}
-{% set at = t.next_episode.airs_at|utc_time %}
-Episode {{ t.next_episode.number }} {{ "airs" if t.next_episode.airs_at > now else "aired" }} <time datetime="{{ at.isoformat() }}">{{ at.strftime("%b %d, %H:%M") }} UTC</time>
+Episode {{ t.next_episode.number }} {{ "airs" if t.next_episode.airs_at > now else "aired" }} {{ air_time(t.next_episode.airs_at|utc_time) }}
 {% elif t.start_date %}
 {{ "Started" if show == "airing" else "Starts" }} {{ t.start_date }}
 {% else %}

@@ -2,6 +2,7 @@
 {% from "_controls.html" import status_select, rating_dots, progress_box %}
 {% from "_remove.html" import remove_series_data, remove_entry_data, confirm_box %}
 {% set series = row.Collection %}
+{% from "_news.html" import headline, detail %}
 {% block title %}{{ series.name }}{% endblock %}
 {% block content %}
 <div class="series-bar">
@@ -29,6 +30,12 @@
     </div>
   </div>
 </div>
+{% if alert %}
+<div class="alert">
+  <p><strong>{{ headline(alert) }}</strong>{{ detail(alert) }}</p>
+  <a href="{{ url_for('releases', tab='you') }}">See in Releases</a>
+</div>
+{% endif %}
 {% for type, label, entries in groups %}
 <h2 class="kind {{ type }}">{{ label }}</h2>
 <ul class="titles entries">
@@ -49,7 +56,7 @@
       {{ rating_dots(entry.title, entry.rating) }}
       <p class="save-error" role="alert" hidden>Couldn’t save that. Check your connection, or reload the page and try again.</p>
       {% if entry.unit %}
-      {{ progress_box(entry.title, entry.unit, entry.progress, entry.total, entry.status, entry.release_status in ongoing, badge=entry.type in ("manga", "novel")) }}
+      {{ progress_box(entry.title, entry.unit, entry.progress, entry.total, entry.status, entry.release_status in ongoing, badge=entry.type in ("manga", "novel"), may_pass=count_may_lag(entry.type, entry.release_status)) }}
       {% endif %}
       <div class="note-box">
         <textarea rows="2" maxlength="{{ note_length }}" aria-label="Notes for {{ entry.title }}" placeholder="Add a note" autocomplete="off">

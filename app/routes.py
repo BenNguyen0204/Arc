@@ -2,13 +2,13 @@ import re
 from collections import Counter
 from datetime import datetime, timezone
 
-from flask import abort, flash, make_response, redirect, render_template, request, url_for
+from flask import abort, flash, g, make_response, redirect, render_template, request, url_for
 from flask_login import current_user, login_user, logout_user
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from app import anilist, app, mangadex
-from app.models import ONGOING, UNITS, Collection, Entry, EntryGenre, User, db
+from app import anilist, app, login_manager, mangadex, news
+from app.models import ONGOING, UNITS, Collection, Entry, EntryGenre, User, count_may_lag, db
 
 
 @app.route("/signup", methods=["GET", "POST"])
@@ -164,23 +164,62 @@ RELEASE_LISTS = {
 }
 
 
+NEWS_PILLS = {"all": "All", "out": "Out now", "upcoming": "Upcoming"}
+
+
 @app.template_filter()
 def utc_time(seconds):
     return datetime.fromtimestamp(seconds, timezone.utc)
 
 
+@app.template_filter()
+def ago(moment):
+    minutes = int((datetime.now(timezone.utc) - moment.replace(tzinfo=moment.tzinfo or timezone.utc)).total_seconds() // 60)
+    for size, unit in ((1440, "day"), (60, "hour"), (1, "minute")):
+        if minutes >= size:
+            count = minutes // size
+            return f"{count} {unit}{'' if count == 1 else 's'} ago"
+    return "just now"
+
+
+@app.template_global()
+def my_news():
+    """The logged-in user's news. Every page shows some of it, so one request looks it up only once."""
+    if "news" not in g:
+        g.news = news.news_for(current_user.id)
+    return g.news
+
+
 @app.get("/releases")
 def releases():
-    # Visitors have no library, so they start on the list they can use.
-    tab = request.args.get("tab", "you" if current_user.is_authenticated else "all")
-    show = request.args.get("show", "airing")
-    if tab not in RELEASE_TABS or show not in RELEASE_LISTS:
+    has_series = current_user.is_authenticated and current_user.arc_count > 0
+    tab = request.args.get("tab", "you" if has_series else "all")
+    if tab == "you" and not current_user.is_authenticated:
+        return login_manager.unauthorized()
+    pills = NEWS_PILLS if tab == "you" else {key: label for key, (label, _) in RELEASE_LISTS.items()}
+    show = request.args.get("show", next(iter(pills)))
+    if tab not in RELEASE_TABS or show not in pills:
         abort(404)
-    page = {"tabs": RELEASE_TABS, "tab": tab, "lists": RELEASE_LISTS, "show": show}
+    page = {"tabs": RELEASE_TABS, "tab": tab, "pills": pills, "show": show}
     if tab == "all":
         _, get_rows = RELEASE_LISTS[show]
         page |= top_list(*get_rows()) | {"now": datetime.now(timezone.utc).timestamp()}
-    return render_template("releases.html", **page)
+    else:
+        page |= {"has_series": has_series, "posts": [
+            post for post in my_news().posts if show == "all" or post.out == (show == "out")
+        ]}
+    return fresh_page("releases.html", **page)
+
+
+@app.post("/posts/<int:post_id>/open")
+def open_post(post_id):
+    """Marks a post read and opens its series."""
+    post = next((post for post in my_news().posts if post.id == post_id), None)
+    if post is None:
+        abort(404)
+    collection_id = post.series.id
+    news.mark_read(current_user.id, post)
+    return redirect(url_for("series", collection_id=collection_id))
 
 
 # Entry types in the order pages show them.
@@ -253,7 +292,7 @@ def library():
         "library.html", tabs=LIBRARY_TABS, tab=tab, counts=counts, sorts=LIBRARY_SORTS, sort=sort, sort_note=sort_note,
         rows=[row for row in rows if tab in ("all", row.Collection.category)], kinds=kinds,
         q=request.args.get("q", ""),
-        new_ids=set(),  # placeholder: ids of series with news, filled in once the Releases feed exists
+        new_ids={item.series.id for item in [post for post in my_news().posts if post.unread] + my_news().waiting},
     )
 
 
@@ -264,7 +303,8 @@ def series(collection_id):
     groups = [(type, label, [e for e in entries if e.type == type]) for type, label in TYPES.items()]
     return fresh_page(
         "series.html", row=row, groups=[group for group in groups if group[2]], statuses_for=statuses_for,
-        note_length=NOTE_LENGTH, ongoing=ONGOING,
+        note_length=NOTE_LENGTH, ongoing=ONGOING, count_may_lag=count_may_lag,
+        alert=next((item for item in my_news().posts + my_news().waiting if item.series.id == collection_id), None),
         other_series=Collection.query.filter(
             Collection.user_id == current_user.id, Collection.deleted_at.is_(None), Collection.id != collection_id
         ).order_by(SORT_NAME).all(),
@@ -299,7 +339,7 @@ def apply_changes(entry, values):
         if not entry.unit or not re.fullmatch(r"\d{1,5}", progress):
             abort(400)
         # Counting down must still work if progress is somehow past the latest release.
-        if entry.total is not None and int(progress) > max(entry.total, entry.progress or 0):
+        if entry.total is not None and not count_may_lag(entry.type, entry.release_status) and int(progress) > max(entry.total, entry.progress or 0):
             abort(400)
         entry.progress = int(progress)
     if note is not None:
@@ -605,6 +645,7 @@ def pick_entries(collection_id):
     return fresh_page(
         "pick_entries.html", collection=collection, titles=titles, owned=owned, error=error,
         statuses_for=statuses_for, default_status=default_status, units=UNITS, ongoing=ONGOING,
+        count_may_lag=count_may_lag,
         entry_count=my_entries().filter(Entry.collection_id == collection.id).count(),
     ), 502 if error else 200
 

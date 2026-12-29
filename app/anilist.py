@@ -9,28 +9,28 @@ from http.client import HTTPException
 from urllib.request import Request, urlopen
 
 from flask import g
-from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.exc import IntegrityError
 
-from app.models import ONGOING, AnilistCache, ApiCache, db
+from app.models import ONGOING, AnilistCache, ApiCache, db, insert
 
 MAX_AGE = timedelta(days=1)
 FINISHED_AGE = timedelta(days=7)  # for titles that aren't releasing or still to come
 FIELDS = "id type format status isAdult startDate { year month day } title { romaji english } coverImage { large color } genres episodes chapters volumes"
+NEXT_EPISODE = "nextAiringEpisode { episode airingAt }"
 SEARCH = """query ($search: String) { Page(perPage: 30) {
   media(search: $search, isAdult: false, sort: SEARCH_MATCH) { %s } } }""" % FIELDS
 # The title, its neighbours, and the ids of their neighbours. One level deeper is useless: AniList then
 # answers with empty lists of links, which would look like "has no links".
 RELATED = """query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, isAdult: false) { %s
   relations { edges { relationType(version: 2) node { %s
-    relations { edges { relationType(version: 2) node { id } } } } } } } } }""" % (FIELDS, FIELDS)
+    relations { edges { relationType(version: 2) node { id } } } } } } } } }""" % ((f"{FIELDS} {NEXT_EPISODE}",) * 2)
 PAGE_SIZE = 50  # the most AniList allows
 TOP_ANIME = """query ($popularity: Int, $genres: [String], $page: Int) { Page(page: $page, perPage: 50) {
   media(type: ANIME, sort: SCORE_DESC, popularity_greater: $popularity, isAdult: false, genre_in: $genres) {
     %s averageScore } } }""" % FIELDS
 RELEASES = """query ($status: MediaStatus, $season: MediaSeason, $year: Int) { Page(perPage: 50) {
   media(type: ANIME, status: $status, season: $season, seasonYear: $year, sort: POPULARITY_DESC, isAdult: false) {
-    %s nextAiringEpisode { episode airingAt } } } }""" % FIELDS
+    %s %s } } }""" % (FIELDS, NEXT_EPISODE)
 SEASONS = ["WINTER", "SPRING", "SUMMER", "FALL"]
 # The AniList field that holds the total for each type. AniList leaves it empty while a series is ongoing.
 TOTALS = {"anime": "episodes", "manga": "chapters", "novel": "volumes"}
@@ -58,6 +58,41 @@ def search(text):
 def titles(external_ids, fresh=False):
     """The titles with these ids. Ones AniList doesn't have are left out. fresh skips the saved copies."""
     return [_title(media) for media in _lookup([int(id) for id in external_ids], fresh).values() if _is_entry(media)]
+
+
+def library_news(external_ids):
+    """For the news check: {id: (title, next episode or None, [titles of its anime sequels])}."""
+    try:
+        # Finished titles are asked about daily here too, or a new season could be noticed a week late.
+        found = _lookup([int(id) for id in external_ids], finished_age=MAX_AGE)
+        due = [id for id, media in found.items() if _episode_is_due(media)]
+        if due:
+            found |= _lookup(due, fresh=True)
+        sequels = {id: _linked([media], set(), lambda type: type == "SEQUEL") for id, media in found.items()}
+        linked = _lookup(sorted({id for ids in sequels.values() for id in ids}))
+    finally:
+        save_lookups()  # after an error too, so the next try has less to fetch
+    return {
+        str(id): (_title(media), _next_episode(media), [
+            _title(linked[s]) for s in sequels[id] if s in linked and linked[s]["type"] == "ANIME" and _is_entry(linked[s])
+        ])
+        for id, media in found.items()
+    }
+
+
+def _episode_is_due(media):
+    """True if the saved copy's next episode has aired since, so AniList now knows a newer one."""
+    if media["type"] != "ANIME" or media.get("status") not in ONGOING:
+        return False
+    if "nextAiringEpisode" not in media:  # saved before next episodes were stored
+        return True
+    next = _next_episode(media)
+    return next is not None and next["airs_at"] <= time.time()
+
+
+def _next_episode(media):
+    next = media.get("nextAiringEpisode")
+    return next and {"number": next["episode"], "airs_at": next["airingAt"]}
 
 
 def nearest(external_id, owned):
@@ -182,9 +217,7 @@ def _load_releases(**filters):
     rows = []
     for media in _fetch(RELEASES, **filters):
         if _is_entry(media):
-            next = media["nextAiringEpisode"]
-            rows.append({**_title(media),
-                         "next_episode": next and {"number": next["episode"], "airs_at": next["airingAt"]}})
+            rows.append({**_title(media), "next_episode": _next_episode(media)})
     if not rows:
         raise AniListError("empty list")
     return rows[:30]
@@ -257,7 +290,7 @@ def _linked(media_found, seen, wanted):
     return linked
 
 
-def _lookup(ids, fresh=False):
+def _lookup(ids, fresh=False, finished_age=FINISHED_AGE):
     """{id: AniList data with links}. Ids AniList doesn't show are left out.
 
     Looks in this request's memory, then in the database, then asks AniList, whose answer also brings the
@@ -270,7 +303,7 @@ def _lookup(ids, fresh=False):
     if missing:
         now = datetime.now(timezone.utc)
         for row in AnilistCache.query.filter(AnilistCache.anilist_id.in_(missing)):
-            max_age = MAX_AGE if row.data.get("status") in ONGOING else FINISHED_AGE
+            max_age = MAX_AGE if row.data.get("status") in ONGOING else finished_age
             is_new = row.fetched_at.replace(tzinfo=timezone.utc) > now - max_age and not fresh
             (known if is_new else old)[row.anilist_id] = row.data
         missing = [id for id in missing if fresh or id not in known]
@@ -299,13 +332,12 @@ def save_lookups():
     if not unsaved:
         return
     now = datetime.now(timezone.utc)
-    dialect = {"postgresql": postgresql, "sqlite": sqlite}[db.engine.dialect.name]  # sqlite is for the tests
     # Sorted, so two requests saving the same titles can't lock each other out.
-    insert = dialect.insert(AnilistCache).values(
+    rows = insert(AnilistCache).values(
         [{"anilist_id": id, "data": unsaved[id], "fetched_at": now} for id in sorted(unsaved)]
     )
-    db.session.execute(insert.on_conflict_do_update(
-        index_elements=["anilist_id"], set_={"data": insert.excluded.data, "fetched_at": insert.excluded.fetched_at}
+    db.session.execute(rows.on_conflict_do_update(
+        index_elements=["anilist_id"], set_={"data": rows.excluded.data, "fetched_at": rows.excluded.fetched_at}
     ))
     db.session.commit()
     unsaved.clear()

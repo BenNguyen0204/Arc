@@ -1,0 +1,25 @@
+{# Text for a news post, or for unread chapters (which have no kind). #}
+
+{# local-time.js turns the UTC time into the reader's own. #}
+{% macro air_time(at) %}<time datetime="{{ at.isoformat() }}">{{ at.strftime("%b %d, %H:%M") }} UTC</time>{% endmacro %}
+
+{% macro unread_chapters(item) %}{{ item.new }} new {{ item.entry.unit }}{{ "" if item.new == 1 else "s" }}{% endmacro %}
+
+{% macro headline(item) %}
+{%- if item.kind == "new season" %}{{ item.title }} {{ "is out" if item.out else "announced" }}
+{%- elif item.kind == "next episode" %}Episode {{ item.number }} {{ "aired" if item.out else "airs" }} {{ air_time(item.release_at) }}
+{%- else %}{{ unread_chapters(item) }} to read{% endif %}
+{%- endmacro %}
+
+{% macro detail(item) %}
+{%- if item.kind == "new season" %}{{ item.body }}
+{%- elif item.kind == "next episode" %}{{ item.title }}
+{%- else %}{{ item.entry.title }}: you’re on {{ item.entry.unit }} {{ item.entry.progress }}{% endif %}
+{%- endmacro %}
+
+{# The one line under a post in the feed #}
+{% macro line(post) %}
+{%- if post.kind == "new season" %}{{ post.title }} · {{ post.body }}
+{%- elif post.kind == "next episode" %}{{ headline(post) }}
+{%- else %}You’re on {{ post.entry.unit }} {{ post.entry.progress }}, {{ post.new }} new{% endif %}
+{%- endmacro %}
