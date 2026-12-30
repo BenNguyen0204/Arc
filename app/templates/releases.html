@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_news.html" import line %}
+{% from "_tick.html" import tick %}
 {% block title %}Releases{% endblock %}
 {% block content %}
 <h1>Releases</h1>
@@ -9,24 +10,30 @@
   {% endfor %}
 </div>
 <form id="tab-form"></form>
-<div role="tabpanel" id="releases" aria-labelledby="tab-{{ tab }}">
+<div role="tabpanel" id="releases" aria-labelledby="tab-{{ tab }}" data-tab="{{ tab }}" data-show="{{ show }}" data-save="{{ url_for('mark_seen') }}">
   <form class="chips" role="group" aria-label="Which releases">
     <input type="hidden" name="tab" value="{{ tab }}">
     {% for key, label in pills.items() %}
     <button name="show" value="{{ key }}" aria-pressed="{{ 'true' if key == show else 'false' }}">{{ label }}</button>
     {% endfor %}
   </form>
+  {% if current_user.is_authenticated %}
+  {% if rows or posts %}<div class="seen-bar"><button type="button" id="seen-all">Mark all as seen</button></div>{% endif %}
+  <p class="error" id="seen-error" role="alert" hidden>Couldn’t save that. Check your connection and try again.</p>
+  {% endif %}
   {% if tab == "all" %}
   {% include "_top_list.html" %}
   {% elif not has_series %}
   <p class="empty">Add series to your library to see their news here.</p>
   {% else %}
-  {% for post in posts %}
-  <article class="title-row scored">
+  <div>
+  {% for order, post in posts %}
+  <article class="title-row scored{% if not post.unread %} seen{% endif %}" data-order="{{ order }}">
     <img src="{{ post.series.cover_url }}" alt="" loading="lazy">
-    <span>{{ post.series.name }}{% if post.unread %} <i class="dot" role="img" aria-label="Unread"></i>{% endif %}
+    <span>{{ post.series.name }} <i class="dot" role="img" aria-label="Unseen"></i>
       <small>{{ post.kind|capitalize }} · {{ post.created_at|ago }}</small>
       <small class="when">{{ line(post) }}</small></span>
+    {{ tick(post.id, post.series.name, not post.unread) }}
     <form class="action" method="post" action="{{ url_for('open_post', post_id=post.id) }}">
       <button aria-label="Open {{ post.series.name }} in library">Open in library</button>
     </form>
@@ -34,6 +41,8 @@
   {% else %}
   <p class="empty">Nothing here yet. Arc looks for new seasons, episodes and chapters every hour.</p>
   {% endfor %}
+  </div>
   {% endif %}
 </div>
+{% if current_user.is_authenticated %}<script src="{{ url_for('static', filename='releases.js') }}"></script>{% endif %}
 {% endblock %}

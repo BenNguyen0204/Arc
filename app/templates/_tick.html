@@ -1,0 +1,6 @@
+{# Marks a row on Releases as seen. releases.js makes it work. #}
+{% macro tick(id, name, seen) %}
+<button type="button" class="tick" value="{{ id }}" aria-label="Seen, {{ name }}" title="Mark as seen or unseen" aria-pressed="{{ 'true' if seen else 'false' }}" autocomplete="off">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+</button>
+{% endmacro %}

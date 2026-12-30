@@ -103,7 +103,9 @@ For you:
 - [ ] **New season:** AniList lists a sequel that isn’t out yet and that you don’t have.
 - [ ] **Next episode:** for anime you are Watching, until your progress reaches that episode.
 - [ ] **New chapters** / **New volumes:** for manga and light novels you are Reading, when more is out than your progress: “You’re on chapter 136, 5 new”. Only the newest count is shown, and it goes away when you catch up.
-- [ ] Unread posts have a dot; the Releases menu item shows the unread count. “Open in library” opens the series and marks the post read.
+- [ ] Unseen posts have a dot. “Open in library” opens the series and marks the post seen.
+- [ ] A tick on each row marks it seen; tap again to undo. Seen rows look faded and move below the others. “Mark all as seen” covers all of For you, or the open list on All releases. It saves without reloading; if that fails, the tick goes back and a short error shows.
+- [ ] The number on the Releases menu item is the unseen posts in For you only, “99+” above 99, hidden at 0. Visitors see no ticks and no number.
 - [ ] The app checks every title in any library each hour while it runs (`python -m scripts.check_news` does it by hand). AniList answers are reused for up to a day, or until the next episode has aired; MangaDex counts for up to a day. Running it again never adds a post twice.
 - [ ] Ongoing manga get their chapter count from MangaDex, which can lag, so progress may go past it. Ongoing light novels have no count.
 - [ ] Side panel on every page: **Waiting for you** (unread chapters by series) and **Coming up** (upcoming releases from your library). On narrow screens both are hidden and only the search box stays, at the top.
@@ -155,7 +157,7 @@ A user has many collections (series); a collection has many entries; feed posts 
 | entries | id, collection\_id, source (anilist / tmdb / books), external\_id, type (anime / manga / novel / movie / tv / book), title, season, cover\_url, status, rating (1 to 10, nullable), progress, progress\_unit (episode / chapter / volume / book), latest\_released (for anime, the total number of episodes; empty if unknown), release\_status (from AniList), note, deleted\_at |
 | anilist\_cache | anilist\_id, data (JSON: the title and the ids it links to), fetched\_at. Reused for 1 day if RELEASING or NOT\_YET\_RELEASED, otherwise 7 days. Shared by all users |
 | entry\_genres | entry\_id, genre (one row per genre, from AniList) |
-| feed\_posts | id, source, external\_id (the title in the library), kind (new season / next episode / new chapters / new volumes), number (episode, chapter or volume; for a new season its AniList id), title, body, release\_at, when (out / upcoming), created\_at. Unique on source, external\_id, kind and number. Shared by all users |
+| feed\_posts | id, source, external\_id (the title in the library), kind (new season / next episode / new chapters / new volumes), number (episode, chapter or volume; for a new season its AniList id). A ticked title on All releases gets a row too, of kind “list airing” or “list soon”, title, body, release\_at, when (out / upcoming), created\_at. Unique on source, external\_id, kind and number. Shared by all users |
 | series | root\_id (AniList id of the main title), title, cover\_url, first\_id (first anime, for “Add to library”), score, parts (how many count), popularity, genres, updated\_at. Shared by all users |
 | series\_parts | external\_id, root\_id: which series each AniList title belongs to |
 | post\_reads | user\_id, post\_id, read\_at |

@@ -308,7 +308,17 @@ mark { padding: 2px 8px; border-radius: 999px; background: #FF6B4A; color: var(-
 .no-match button { height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--violet); color: #FFFFFF; font-size: 15px; font-weight: 700; }
 .note { margin: 0; padding: 14px 20px; color: var(--muted); font-size: 14px; }
 
-/* Unread post */
+/* Posts you have seen. Only the picture is see-through, so the text stays easy to read. */
+.title-row .tick { order: 1; display: grid; flex-shrink: 0; place-items: center; width: 44px; padding: 0; color: var(--muted); }
+.title-row .tick[aria-pressed="true"] { border-color: var(--violet); background: var(--violet); color: #FFFFFF; }
+.title-row.seen { background: var(--bg); }
+.title-row.seen > img { opacity: 0.45; }
+.title-row.seen > span, .title-row.seen .when { color: var(--muted); font-weight: 500; }
+.title-row.seen .dot { display: none; }
+.seen-bar { padding: 12px 20px; border-bottom: 1px solid var(--line); }
+.seen-bar button { height: 44px; padding: 0 16px; border: 1px solid #CFCADC; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 700; }
+
+/* Unseen post */
 .dot { display: inline-block; width: 9px; height: 9px; margin-left: 4px; border-radius: 50%; background: #FF6B4A; vertical-align: middle; }
 
 /* Series page */
@@ -471,6 +481,7 @@ p.toast { margin: 0; padding: 14px 20px; }
   .library-row .title-row > svg { display: none; }
   .scored { flex-wrap: wrap; }
   .action { width: 100%; padding-left: 60px; text-align: left; }
+  .title-row .tick { order: 0; }
   .ranked .action { padding-left: 102px; }
 }
 

@@ -1,4 +1,5 @@
 """Uses a temporary in-memory database and a fake AniList."""
+import re
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -103,6 +104,29 @@ class ReleasesTest(unittest.TestCase):
         page = self.page(ALL)
         self.assertIn("In your library", page)
         self.assertNotIn("Add English 1 to library", page)
+
+    def test_ticks_on_all_releases(self):
+        self.fetch.return_value = [media(1), media(2), media(3)]
+        page = self.page(ALL)
+        for text in ('class="tick"', "Mark all as seen", 'class="badge"', "releases.js"):
+            self.assertNotIn(text, page)  # visitors
+        self.call("POST", "/signup", data={"username": "Ana", "password": "correct horse"})
+
+        def see(**data):
+            return self.call("POST", "/releases/seen", data={"tab": "all", "show": "airing"} | data)
+
+        def order(path=ALL):
+            return re.findall(r'aria-label="Seen, Romaji (\d)"[^>]*aria-pressed="(true|false)"', self.page(path))
+
+        self.assertEqual(see(id="1").text, "0")  # never counts in the badge
+        self.assertEqual(order(), [("2", "false"), ("3", "false"), ("1", "true")])
+        self.assertNotIn(("1", "true"), order(SOON))  # it is news again in the other list
+        see(id="1", seen="0")
+        self.assertEqual(order(), [("1", "false"), ("2", "false"), ("3", "false")])
+        see()
+        self.assertEqual({seen for _, seen in order()}, {"true"})
+        self.assertEqual(see(id="99").status_code, 404)
+        self.assertEqual(see(show="nope").status_code, 400)
 
     def test_cache_lasts_6_hours(self):
         self.page(ALL)

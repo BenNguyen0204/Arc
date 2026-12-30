@@ -16,7 +16,7 @@
   <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint or (endpoint == "library" and request.endpoint == "series") %}aria-current="page"{% endif %}>
     <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ caller() }}"></path></svg>
     {{ label }}
-    {% if endpoint == "releases" and current_user.is_authenticated and my_news().unread %}<b class="badge" role="img" aria-label="{{ my_news().unread }} unread">{{ my_news().unread }}</b>{% endif %}
+    {% if endpoint == "releases" and current_user.is_authenticated %}{% set unseen = my_news().unread %}<b class="badge" role="img" aria-label="{{ unseen }} unseen" data-count="{{ unseen }}"{% if not unseen %} hidden{% endif %}>{{ "99+" if unseen > 99 else unseen }}</b>{% endif %}
   </a>
 {% endmacro %}
 <header class="topbar">

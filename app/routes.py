@@ -184,11 +184,34 @@ def releases():
     if tab == "all":
         _, get_rows = RELEASE_LISTS[show]
         page |= top_list(*get_rows()) | {"now": datetime.now(timezone.utc).timestamp()}
+        seen = news.seen_titles(current_user.id, show) if current_user.is_authenticated else set()
+        rows = [{**row, "order": order, "seen": row["external_id"] in seen} for order, row in enumerate(page["rows"])]
+        page["rows"] = sorted(rows, key=lambda row: row["seen"])  # keeps the order within both groups
     else:
-        page |= {"has_series": has_series, "posts": [
-            post for post in my_news().posts if show == "all" or post.out == (show == "out")
-        ]}
+        posts = [post for post in my_news().posts if show == "all" or post.out == (show == "out")]
+        page |= {"has_series": has_series, "posts": sorted(enumerate(posts), key=lambda row: not row[1].unread)}
     return fresh_page("releases.html", **page)
+
+
+@app.post("/releases/seen")
+def mark_seen():
+    """Marks one row seen (unseen with seen=0). Without an id: all of For you, or the open list of All releases.
+
+    Returns the new number for the badge.
+    """
+    tab, show, id = map(request.form.get, ("tab", "show", "id"))
+    if tab == "you":
+        ids = news.post_ids([post for post in my_news().posts if id in (None, str(post.id))])
+    elif tab == "all" and show in RELEASE_LISTS:
+        rows, _, _ = RELEASE_LISTS[show][1]()
+        ids = news.listed_ids(show, [row for row in rows if id in (None, row["external_id"])])
+    else:
+        abort(400)
+    if id and not ids:
+        abort(404)
+    news.set_seen(current_user.id, ids, request.form.get("seen") != "0")
+    g.pop("news", None)  # count again
+    return str(my_news().unread)
 
 
 @app.post("/posts/<int:post_id>/open")
@@ -198,7 +221,7 @@ def open_post(post_id):
     if post is None:
         abort(404)
     collection_id = post.series.id
-    news.mark_read(current_user.id, post)
+    news.set_seen(current_user.id, news.post_ids([post]))
     return redirect(url_for("series", collection_id=collection_id))
 
 

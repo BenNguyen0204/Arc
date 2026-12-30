@@ -77,7 +77,7 @@ class NewsTest(unittest.TestCase):
                 for row in re.findall("<article.*?</article>", page, re.S)]
 
     def unread(self, client=None):
-        found = re.search(r'aria-label="(\d+) unread"', self.call(client or self.ana, "GET", "/profile").text)
+        found = re.search(r'aria-label="(\d+) unseen"', self.call(client or self.ana, "GET", "/profile").text)
         return int(found[1]) if found else 0
 
     def test_all_kinds(self):
@@ -185,8 +185,67 @@ class NewsTest(unittest.TestCase):
             self.assertEqual(self.call(self.ana, "POST", path).location, f"/collections/{series}")
         self.assertEqual(PostRead.query.count(), 1)
         self.assertEqual((self.unread(), self.unread(self.bob)), (0, 1))
-        self.assertNotIn('aria-label="Unread"', self.call(self.ana, "GET", "/releases").text)
+        self.assertIn('class="title-row scored seen"', self.call(self.ana, "GET", "/releases").text)
         self.assertNotIn("<mark>New</mark>", self.call(self.ana, "GET", "/library").text)
+
+    def see(self, client=None, **data):
+        return self.call(client or self.ana, "POST", "/releases/seen", data={"tab": "you", "show": "all"} | data)
+
+    def two_posts(self):
+        """Both users have the same two posts. Returns the id of the newest one."""
+        for name in ("ana", "bob"):
+            self.own(1, name=name)
+            self.own(5, "novel", "Reading", 6, name=name)
+        self.check()
+        return news.news_for(User.query.filter_by(username="ana").one().id).posts[0].id
+
+    def test_tick_and_untick(self):
+        id = self.two_posts()
+        first, second = self.feed()
+        self.assertEqual(self.unread(), 2)
+        self.assertEqual(self.see(id=id).text, "1")
+        self.assertEqual(self.unread(), 1)
+        self.assertIsNotNone(PostRead.query.one().read_at)
+        self.assertEqual(self.feed(), [second, first])  # seen ones go below
+        self.assertEqual(self.see(id=id).text, "1")  # again is harmless
+        self.assertEqual(self.see(id=id, seen="0").text, "2")
+        self.assertEqual((self.unread(), self.feed()), (2, [first, second]))
+
+    def test_mark_all_hides_the_badge(self):
+        self.two_posts()
+        self.assertEqual(self.see(show="out").text, "0")  # the whole tab, whichever pill is open
+        page = self.call(self.ana, "GET", "/releases").text
+        self.assertRegex(page, 'data-count="0" hidden>')
+        self.assertEqual(page.count("title-row scored seen"), 2)
+
+    def test_ticks_are_private(self):
+        id = self.two_posts()
+        self.see(id=id)
+        self.assertEqual((self.unread(), self.unread(self.bob)), (1, 2))
+        self.see(self.bob)
+        self.see(id=id, seen="0")
+        self.assertEqual((self.unread(), self.unread(self.bob)), (2, 0))
+        self.own(3, status="Watching", progress=3)
+        self.check()
+        mine = FeedPost.query.filter_by(kind=news.EPISODE).one().id
+        self.assertEqual(self.see(self.bob, id=mine).status_code, 404)
+        visitor = app.test_client()
+        self.assertTrue(self.see(visitor, id=id).location.startswith("/login"))
+
+    def test_unticking_a_season_covers_its_other_posts(self):
+        self.media[6] = media(6, format="OVA", sequels=[2])
+        self.own(6, series=self.own(1))
+        self.check()
+        id = news.news_for(User.query.filter_by(username="ana").one().id).posts[0].id
+        self.assertEqual((self.see(id=id).text, self.see(id=id, seen="0").text), ("0", "1"))
+        self.assertEqual(PostRead.query.count(), 0)
+
+    def test_badge_stops_at_99(self):
+        for id in range(100, 200):
+            self.media[id] = media(id, "MANGA", "NOVEL", volumes=1)
+            self.own(id, "novel", "Reading")
+        self.check()
+        self.assertIn('data-count="100">99+</b>', self.call(self.ana, "GET", "/profile").text)
 
     def test_posts_are_private(self):
         self.own(1)

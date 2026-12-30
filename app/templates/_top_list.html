@@ -1,4 +1,5 @@
 {% from "_ring.html" import ring %}
+{% from "_tick.html" import tick %}
 {% if hours is not none %}
 <p class="updated">Updated {{ "less than an hour" if hours == 0 else "1 hour" if hours == 1 else "%d hours"|format(hours) }} ago</p>
 {% endif %}
@@ -12,7 +13,7 @@
 <ol class="titles">
   {% for t in rows %}
   {# show is set on Releases, where a row is one title. Elsewhere it is a whole series. #}
-  <li class="title-row{% if ranked %} ranked{% endif %} scored">
+  <li class="title-row{% if ranked %} ranked{% endif %} scored{% if t.seen %} seen{% endif %}"{% if show %} data-order="{{ t.order }}"{% endif %}>
     {% if ranked %}<div class="rank">{{ loop.index }}</div>{% endif %}
     <img src="{{ t.cover_url }}" alt="" loading="lazy">
     <span>{{ t.title }}
@@ -20,6 +21,7 @@
       <small>{{ (t.genres if show else t.genres.split(", "))[:3]|join(", ") }}</small>
       {% if show %}<small class="when">{% include "_release_when.html" %}</small>{% endif %}</span>
     {% if not show %}{{ ring(t.score) }}{% endif %}
+    {% if show and current_user.is_authenticated %}{{ tick(t.external_id, t.title, t.seen) }}{% endif %}
     <div class="action">
       {% if show and (t.source, t.external_id) in owned %}
       In your library

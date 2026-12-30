@@ -194,11 +194,40 @@ def news_for(user_id):
     )
 
 
-def mark_read(user_id, post):
-    """Marks it read, with any other post about the same new season."""
-    ids = [post.id]
-    if post.kind == SEASON:
-        ids = [id for id, in db.session.query(FeedPost.id).filter_by(kind=SEASON, number=post.number)]
-    rows = insert(PostRead).values([{"user_id": user_id, "post_id": id} for id in ids])
-    db.session.execute(rows.on_conflict_do_nothing())
+def post_ids(posts):
+    """Ids of these posts, and of any other post about the same new seasons."""
+    seasons = [post.number for post in posts if post.kind == SEASON]
+    same = db.session.query(FeedPost.id).filter(FeedPost.kind == SEASON, FeedPost.number.in_(seasons))
+    return {post.id for post in posts} | {id for id, in same}
+
+
+def listed_ids(show, titles):
+    """Post ids for titles on All releases. Those aren't news, so each gets a post of its own kind the first time.
+
+    news_for never shows that kind, so it can't end up in the badge.
+    """
+    if not titles:
+        return set()
+    db.session.execute(insert(FeedPost).values([
+        {"source": title["source"], "external_id": title["external_id"], "kind": f"list {show}", "number": 0,
+         "title": title["title"], "when": "upcoming" if show == "soon" else "out"} for title in titles
+    ]).on_conflict_do_nothing())
+    return {id for id, in db.session.query(FeedPost.id).filter(
+        FeedPost.kind == f"list {show}", FeedPost.external_id.in_([title["external_id"] for title in titles])
+    )}
+
+
+def seen_titles(user_id, show):
+    """AniList ids this user has ticked in one list of All releases."""
+    return {id for id, in db.session.query(FeedPost.external_id).join(PostRead).filter(
+        PostRead.user_id == user_id, FeedPost.kind == f"list {show}"
+    )}
+
+
+def set_seen(user_id, ids, seen=True):
+    if seen and ids:
+        rows = insert(PostRead).values([{"user_id": user_id, "post_id": id} for id in sorted(ids)])
+        db.session.execute(rows.on_conflict_do_nothing())
+    elif ids:
+        db.session.execute(db.delete(PostRead).where(PostRead.user_id == user_id, PostRead.post_id.in_(ids)))
     db.session.commit()
