@@ -147,6 +147,55 @@ class BrowserTest(unittest.TestCase):
         """)
         self.assertEqual(self.mine(), [])
 
+    def test_a_series_that_leaves_the_list_is_replaced(self):
+        self.run_code(HELPERS + """
+          const names = () => page.locator(".cards li:visible > span").evaluateAll((all) => all.map((one) => one.firstChild.textContent.trim()));
+          const ranks = () => page.locator(".cards li:visible .rank").allInnerTexts();
+          const settled = (text) => page.waitForFunction(([last, count]) => {
+            const shown = [...document.querySelectorAll(".cards li")].filter((one) => !one.hidden);
+            return shown.length === count && shown.at(-1).textContent.includes(last);
+          }, text, { timeout: 5000 });
+          const inOrder = async (count) => same((await ranks()).join(), Array.from({ length: count }, (_, i) => i + 1).join(), "ranks");
+          await page.goto(ADDRESS + "/?hide=1");
+          await page.evaluate(() => { window.neverReloaded = true; });
+          await row(10).evaluate((one) => one.scrollIntoView({ block: "center" }));
+          const [original, scroll, place] = [(await names()).join(), await page.evaluate(() => scrollY), await top(10)];
+          const leaves = {
+            add: () => row(10).getByRole("button", { name: "Add Series 10 to library" }).click()
+              .then(() => page.locator("#add-box").getByRole("button", { name: "Save" }).click()),
+            skip: () => row(10).getByRole("button", { name: "Not interested" }).click(),
+          };
+          for (const [name, leave] of Object.entries(leaves)) {
+            await leave();
+            await settled(["Series 51", 50]);
+            check(!(await names()).includes("Series 10"), name + ": 10 is gone");
+            await inOrder(50);
+            same(await page.evaluate(() => scrollY), scroll, name + ": scroll");
+            near(await top(11), place, name + ": 11 moved up");
+            await toast.getByRole("button", { name: "Undo" }).click();
+            await settled(["Series 50", 50]);
+            same((await names()).join(), original, name + ": the original list");
+            await inOrder(50);
+            near(await top(10), place, name + ": 10 is back in its place");
+          }
+          // Rows that came in work too, and the list keeps its length.
+          await leaves.skip();
+          await settled(["Series 51", 50]);
+          await row(51).getByRole("button", { name: "Not interested" }).click();
+          await settled(["Series 52", 50]);
+          await row(52).getByRole("button", { name: "Add Series 52 to library" }).click();
+          await page.locator("#add-box").getByRole("button", { name: "Save" }).click();
+          await settled(["Series 53", 50]);
+          check(await page.evaluate(() => window.neverReloaded), "no reload");
+          // Only 30 series are Drama, so nothing is left to come in. Two of them are gone already.
+          await page.goto(ADDRESS + "/?hide=1&genre=Drama");
+          same((await names()).length, 28, "Drama");
+          await row(2).getByRole("button", { name: "Not interested" }).click();
+          await settled(["Series 60", 27]);
+          await inOrder(27);
+        """)
+        self.assertEqual([title for title, *_ in self.mine()], ["Series 52"])
+
     def test_a_failed_save_keeps_the_box_open(self):
         self.run_code(HELPERS + """
           await page.goto(ADDRESS + "/");

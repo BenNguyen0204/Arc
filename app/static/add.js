@@ -28,7 +28,9 @@
     try {
       await sendForm(url, values);
       mark(form, before);
-      focusRow(form);
+      const row = form.closest("[data-row]");
+      if (row?.gone) putBack(row, ".add-form button");
+      else focusRow(form);
     } catch (error) {
       showToast(saveError(error));
     }
@@ -37,12 +39,18 @@
   function saved(form, data) {
     const before = form.saved ?? null;
     mark(form, data.in_library ? data : null);
+    // With "Hide my series" on, a series you just added leaves the list (hide.js).
+    const leaves = data.in_library && form.closest("[data-hide-owned] [data-row]");
+    if (leaves) {
+      takeOut(leaves, ".add-form button");
+      fillList();
+    }
     const actions = [];
     if (data.removed) actions.push(["Undo", () => undo(form, box.dataset.restore, data.removed, before)]);
     else if (data.undo) actions.push(["Undo", () => undo(form, box.dataset.undo, data.undo, before)]);
     const text = data.removed ? `Removed from ${data.name}` : data.undo ? `Added ${data.name}` : `Saved ${data.name}`;
     showToast(text, actions);
-    focusRow(form);
+    if (!leaves) focusRow(form);
   }
 
   async function open(form) {
@@ -87,12 +95,12 @@
     }
   }
 
-  for (const form of document.querySelectorAll(".add-form")) {
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      open(form);
-    });
-  }
+  // On the whole page, so it also works for rows that come in later.
+  document.addEventListener("submit", (event) => {
+    if (!event.target.matches(".add-form")) return;
+    event.preventDefault();
+    open(event.target);
+  });
 
   // Esc closes a dialog by itself, and the browser gives the focus back to the button that opened it.
   box.addEventListener("close", () => {

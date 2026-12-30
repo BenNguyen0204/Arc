@@ -11,7 +11,7 @@
 {% elif not rows %}
 <p class="empty">{{ empty or "No titles here yet." }}</p>
 {% endif %}
-<ol class="titles{% if not show %} cards{% endif %}">
+<ol class="titles{% if not show %} cards{% endif %}"{% if hide %} data-hide-owned{% endif %}>
   {% for t in rows %}
   {# show is set on Releases, where a row is one title. Elsewhere it is a whole series. #}
   <li class="title-row{% if ranked %} ranked{% endif %} scored{% if t.seen %} seen{% endif %}"{% if show %} data-order="{{ t.order }}"{% else %} data-row="{{ t.root_id }}"{% endif %}>

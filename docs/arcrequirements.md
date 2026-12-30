@@ -92,6 +92,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] “Hide my series” (when logged in) shows the 50 best that you have no part of. New seasons of series you have only show in Releases.
 - [ ] Genre, sort and “Hide my series” stay on together, and in the address, so Back and reload show the same list. Opening Discover from the menu starts fresh.
 - [ ] Discover and Library come back to the same place after Back, a reload, or the arrow on a series page.
+- [ ] When a series leaves the list (“Not interested”, or added while “Hide my series” is on), its row closes without a reload, the next best series comes in at the bottom and the ranks are counted again. Undo puts it back in its old place.
 - [ ] “Not interested” hides a series, with Undo for 5 seconds. Profile lists hidden series, each with Unhide.
 - [ ] “Genres I don’t want to see” on Profile hides every series with that genre, and its button on Discover.
 - [ ] The app builds the list in the background, once a day. The page only reads the database.
