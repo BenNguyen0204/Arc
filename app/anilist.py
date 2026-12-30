@@ -162,6 +162,15 @@ def franchises(ids, also=()):
         step = _linked(_lookup([id for id in step if roots[id] in wanted]).values(), seen, lambda type: type not in UNRELATED)
         if not step:
             break
+    # The root of a title can have a root of its own. Then both groups are one series.
+    for id, root in roots.items():
+        passed = set()
+        while roots.get(root, root) not in (root, None) and root not in passed:
+            passed.add(root)
+            root = roots[root]
+        if roots[id] in wanted:
+            wanted.add(root)
+        roots[id] = root
     # franchise_root gives up after 6 hops, so a long story can end up with two roots. A prequel or sequel joins them.
     for id in list(roots):
         if roots[id] not in wanted:

@@ -80,14 +80,17 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] Save sends everything in one request, then shows “Saved”, or “Removed. Undo” if something was removed.
 - [ ] Music videos and trailers (AniList format MUSIC) and titles linked only as CHARACTER or OTHER are not listed.
 
-## Discover
+## Discover and Recommend
 
-- [ ] It shows series, not seasons. Titles are grouped by their main title (see Grouping into series), with its name and poster.
+- [ ] Both show series, not seasons. Titles are grouped by their main title (see Grouping into series), with its name and poster.
 - [ ] Series score: the plain average of the AniList scores of its TV and movie parts. ONA and TV shorts only count if more than 50,000 AniList users have them. Manga, light novels and parts without a score never count. The row says how many counted: “8.7 · 5 parts”.
 - [ ] A series has a genre if any of those parts has it.
-- [ ] The 50 best series. Ones you have any part of say “In library”.
+- [ ] Discover: 50 series, sorted by Score, Popularity or Newest (when the newest part that is out started). Your last choice is remembered. Ones you have any part of say “In library”.
 - [ ] “Hide my series” (when logged in) shows the 50 best that you have no part of. New seasons of series you have only show in Releases.
-- [ ] The app builds the list in the background, once a day. The page only reads the database.
+- [ ] Recommend: 20 series you have no part of, each with a reason such as “Because you rated Frieren 9”. Genres of series you rated 8 or more go up, genres of series below 5 go down, by at most one point. With fewer than 3 rated series, only the series score counts.
+- [ ] “Not interested” hides a series from both pages, with Undo for 5 seconds. Profile lists hidden series, each with Unhide.
+- [ ] “Genres I don’t want to see” on Profile hides every series with that genre from both pages, and its button on them.
+- [ ] The app builds the list in the background, once a day. The pages only read the database.
 
 ## Releases feed
 
@@ -152,13 +155,15 @@ A user has many collections (series); a collection has many entries; feed posts 
 
 | Table | Main columns |
 | --- | --- |
-| users | id, username (unique, ignoring capitals), password\_hash, bio, avatar and banner (JPEG files), avatar\_at and banner\_at (upload times), created\_at |
+| users | id, username (unique, ignoring capitals), password\_hash, bio, avatar and banner (JPEG files), avatar\_at and banner\_at (upload times), discover\_sort, created\_at |
 | collections | id, user\_id, name, category (anime / western), cover\_url, cover\_color, created\_at, deleted\_at |
 | entries | id, collection\_id, source (anilist / tmdb / books), external\_id, type (anime / manga / novel / movie / tv / book), title, season, cover\_url, status, rating (1 to 10, nullable), progress, progress\_unit (episode / chapter / volume / book), latest\_released (for anime, the total number of episodes; empty if unknown), release\_status (from AniList), note, deleted\_at |
 | anilist\_cache | anilist\_id, data (JSON: the title and the ids it links to), fetched\_at. Reused for 1 day if RELEASING or NOT\_YET\_RELEASED, otherwise 7 days. Shared by all users |
 | entry\_genres | entry\_id, genre (one row per genre, from AniList) |
 | feed\_posts | id, source, external\_id (the title in the library), kind (new season / next episode / new chapters / new volumes), number (episode, chapter or volume; for a new season its AniList id). A ticked title on All releases gets a row too, of kind “list airing” or “list soon”, title, body, release\_at, when (out / upcoming), created\_at. Unique on source, external\_id, kind and number. Shared by all users |
-| series | root\_id (AniList id of the main title), title, cover\_url, first\_id (first anime, for “Add to library”), score, parts (how many count), popularity, genres, updated\_at. Shared by all users |
+| series | root\_id (AniList id of the main title), title, cover\_url, first\_id (first anime, for “Add to library”), score, parts (how many count), popularity, genres, started, updated\_at. Shared by all users |
+| hidden\_series | user\_id, root\_anilist\_id, hidden\_at |
+| hidden\_genres | user\_id, genre |
 | series\_parts | external\_id, root\_id: which series each AniList title belongs to |
 | post\_reads | user\_id, post\_id, read\_at |
 

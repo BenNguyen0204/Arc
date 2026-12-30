@@ -19,6 +19,7 @@
     <span>{{ t.title }}
       <small>{% if show %}{{ t.format }}{% else %}{{ "%.1f"|format(t.score) }} · {{ t.parts }} {{ "part" if t.parts == 1 else "parts" }}{% endif %}</small>
       <small>{{ (t.genres if show else t.genres.split(", "))[:3]|join(", ") }}</small>
+      {% if t.reason %}<small class="when">{{ t.reason }}</small>{% endif %}
       {% if show %}<small class="when">{% include "_release_when.html" %}</small>{% endif %}</span>
     {% if not show %}{{ ring(t.score) }}{% endif %}
     {% if show and current_user.is_authenticated %}{{ tick(t.external_id, t.title, t.seen) }}{% endif %}
@@ -31,6 +32,9 @@
       <form method="post" action="{{ url_for('create_collection') }}">
         <button name="external_id" value="{{ t.external_id if show else t.first_id }}" aria-label="Add {{ t.title }} to library" data-saving="Adding…">Add to library</button>
       </form>
+      {% endif %}
+      {% if not show and current_user.is_authenticated %}
+      <button type="button" class="skip" data-hide="{{ url_for('hide_series', root_id=t.root_id) }}" data-title="{{ t.title }}" aria-label="Not interested in {{ t.title }}">Not interested</button>
       {% endif %}
     </div>
   </li>

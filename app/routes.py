@@ -9,7 +9,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import anilist, app, login_manager, mangadex, news
 from app import series as series_lists
-from app.models import ONGOING, UNITS, Collection, Entry, EntryGenre, User, count_may_lag, db
+from app.models import ONGOING, UNITS, Collection, Entry, EntryGenre, Series, User, count_may_lag, db
 from app.stats import stats_for
 
 
@@ -61,8 +61,8 @@ def logout():
     return redirect(url_for("login"))
 
 
-# One line per tab: address, label, a function that takes a genre and the id of a user whose series
-# to hide (both can be None) and returns (rows, updated_at, ok), and one that returns the genres.
+# One line per tab: address, label, a function that takes the same as series.top_anime
+# and returns (rows, updated_at, ok), and one that returns the genres.
 DISCOVER_TABS = {
     "anime": ("Top anime", series_lists.top_anime, anilist.anime_genres),
 }
@@ -78,24 +78,70 @@ def discover():
     genre = request.args.get("genre") or None
     if genre and genres and genre not in genres:
         abort(404)
+    sort = request.args.get("sort")
+    if sort is not None and sort not in series_lists.SORTS:
+        abort(404)
     user_id = current_user.id if current_user.is_authenticated else None
+    if user_id:
+        if sort and sort != current_user.discover_sort:
+            current_user.discover_sort = sort
+            db.session.commit()
+        sort = current_user.discover_sort
+        genres, genre = without_hidden(genres, genre)
+    sort = sort or "score"
     hide = user_id is not None and "hide" in request.args
-    rows, updated_at, ok = get_rows(genre, user_id if hide else None)
-    if not updated_at:  # a new site
-        empty = "The list is being put together. Come back in about 10 minutes."
-    else:
-        empty = "You have all of these already. Try another genre." if hide else None
+    rows, updated_at, ok = get_rows(genre, user_id, hide, sort)
     # Fresh, so a series you just added is marked or gone.
     return fresh_page(
-        "discover.html", tabs=DISCOVER_TABS, tab=tab, genres=genres, genre=genre, hide=hide, empty=empty,
+        "discover.html", tabs=DISCOVER_TABS, tab=tab, genres=genres, genre=genre, hide=hide,
+        sorts=series_lists.SORTS, sort=sort,
+        empty=not_ready() or ("You have all of these already. Try another genre." if hide else None),
         **top_list(rows, updated_at, ok) | {"owned": {id for id, in series_lists.owned_roots(user_id)} if user_id else set()},
     )
 
 
+def without_hidden(genres, genre):
+    """The genres to show as buttons and the picked one, without those the user turned off."""
+    hidden = series_lists.hidden_genres(current_user.id)
+    return [g for g in genres if g not in hidden], None if genre in hidden else genre
+
+
+def not_ready():
+    """What to say on a new site, while the first list is still being made."""
+    return None if series_lists.updated_at() else "The list is being put together. Come back in about 10 minutes."
+
+
 @app.get("/recommend")
 def recommend():
-    """This page is now the "Hide my series" button on Discover. Kept for old links."""
-    return redirect(url_for("discover", hide=1))
+    genres = anilist.anime_genres()
+    genre = request.args.get("genre") or None
+    if genre and genres and genre not in genres:
+        abort(404)
+    genres, genre = without_hidden(genres, genre)
+    return fresh_page(
+        "recommend.html", genres=genres, genre=genre, rows=series_lists.recommendations(current_user.id, genre),
+        ok=True, hours=None, owned=set(), empty=not_ready() or "Nothing left to recommend here. Try another genre.",
+    )
+
+
+@app.post("/hidden-series/<int:root_id>")
+def hide_series(root_id):
+    """Not interested, or with hide=0 shows the series again."""
+    if db.session.get(Series, root_id) is None:
+        abort(404)
+    series_lists.set_hidden(current_user.id, root_id, request.form.get("hide") != "0")
+    # hide.js stays on its page. The Unhide buttons on Profile are plain forms.
+    return redirect(url_for("profile") + "#hidden") if "back" in request.form else ("", 204)
+
+
+@app.post("/hidden-genres")
+def hide_genre():
+    genre = request.form.get("genre")
+    hide = request.form.get("hide") != "0"
+    if hide and genre not in series_lists.genres():
+        abort(404)
+    series_lists.set_genre_hidden(current_user.id, genre, hide)
+    return redirect(url_for("profile") + "#genres")
 
 
 def top_list(rows, updated_at, ok):
@@ -655,7 +701,11 @@ def pick_entries(collection_id):
 
 @app.get("/profile")
 def profile():
-    return fresh_page("profile.html", genre=favourite_genre(), labels=TYPES, bio_length=BIO_LENGTH, **stats_for(current_user.id))
+    return fresh_page(
+        "profile.html", genre=favourite_genre(), labels=TYPES, bio_length=BIO_LENGTH,
+        genres=series_lists.genres(), hidden_genres=series_lists.hidden_genres(current_user.id),
+        hidden_series=series_lists.hidden_series(current_user.id), **stats_for(current_user.id),
+    )
 
 
 BIO_LENGTH = 160

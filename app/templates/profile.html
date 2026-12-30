@@ -64,6 +64,35 @@
   {{ ring(series.average, series.cover_color) }}
 </a>
 {% endfor %}
+{% if genres or hidden_genres %}
+<section class="stats" id="genres" aria-labelledby="genres-title">
+  <h2 id="genres-title">Genres I don’t want to see</h2>
+  <p>Tap a genre to turn it off. Series with that genre are left out of Discover and Recommend.</p>
+  <div class="genre-switches">
+    {% for name in (genres + hidden_genres|list)|unique|sort %}
+    {% set off = name in hidden_genres %}
+    <form method="post" action="{{ url_for('hide_genre') }}">
+      <input type="hidden" name="hide" value="{{ 0 if off else 1 }}">
+      <button name="genre" value="{{ name }}" aria-label="Hide {{ name }}" aria-pressed="{{ 'true' if off else 'false' }}">{{ name }}</button>
+    </form>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+<section class="stats" id="hidden" aria-labelledby="hidden-title">
+  <h2 id="hidden-title">Hidden series</h2>
+  {% if not hidden_series %}<p>Series you mark “Not interested” show up here.</p>{% endif %}
+</section>
+{% for series in hidden_series %}
+<div class="title-row">
+  <img src="{{ series.cover_url }}" alt="" loading="lazy">
+  <span>{{ series.title }}</span>
+  <form method="post" action="{{ url_for('hide_series', root_id=series.root_id) }}">
+    <input type="hidden" name="back" value="1">
+    <button name="hide" value="0" aria-label="Unhide {{ series.title }}">Unhide</button>
+  </form>
+</div>
+{% endfor %}
 <dialog id="edit-dialog" aria-labelledby="edit-title">
   <h2 id="edit-title">Edit profile</h2>
   {% for kind, name, width, height, saved in [

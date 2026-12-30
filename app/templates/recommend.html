@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Recommend{% endblock %}
+{% block content %}
+<h1>Recommend</h1>
+{% include "_genre_chips.html" %}
+{% include "_top_list.html" %}
+<script src="{{ url_for('static', filename='hide.js') }}"></script>
+{% endblock %}

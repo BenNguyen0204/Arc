@@ -283,7 +283,9 @@ h1:has(+ .tabs) { padding-bottom: 4px; border-bottom: 0; }
 
 /* Filter chips */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
-.chips button, .sorts a { height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid #CFCADC; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; }
+.chips button, .sorts a, .genre-switches button { height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid #CFCADC; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; }
+.genre-switches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.genre-switches button[aria-pressed="true"] { border-color: #B3261E; background: var(--surface); color: #B3261E; text-decoration: line-through; }
 .chips button[aria-pressed="true"], .sorts a[aria-current] { border-color: var(--ink); background: var(--ink); color: #FFFFFF; }
 
 /* Ranked rows with a score ring */
@@ -294,6 +296,8 @@ h1:has(+ .tabs) { padding-bottom: 4px; border-bottom: 0; }
 .ring svg { display: block; width: 100%; height: 100%; }
 .ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 800 16px var(--heading); }
 .action { flex-shrink: 0; width: 132px; color: var(--muted); font-size: 14px; font-weight: 600; text-align: center; }
+.title-row .skip { width: 100%; padding: 0; border-color: transparent; background: transparent; color: var(--muted); font-weight: 600; }
+.title-row .skip:hover { background: var(--field); color: var(--ink); }
 .tag { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--field); font-size: 13px; }
 
 /* Library */
@@ -482,6 +486,8 @@ p.toast { margin: 0; padding: 14px 20px; }
   .scored { flex-wrap: wrap; }
   .action { width: 100%; padding-left: 60px; text-align: left; }
   .title-row .tick { order: 0; }
+  .action:has(.skip) { display: flex; align-items: center; gap: 8px; }
+  .title-row .skip { width: auto; padding: 0 12px; }
   .ranked .action { padding-left: 102px; }
 }
 

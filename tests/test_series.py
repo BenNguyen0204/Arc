@@ -1,4 +1,4 @@
-"""Series on Discover. Uses a temporary in-memory database and a fake AniList."""
+"""How titles are grouped into series, and Discover. Uses a temporary in-memory database and a fake AniList."""
 import unittest
 from datetime import timedelta
 from unittest.mock import patch
@@ -83,7 +83,7 @@ class SeriesTest(unittest.TestCase):
         self.refresh()
         row = db.session.get(Series, 1)
         # 80 and 90. Not the film without a score, the OVA or the manga.
-        self.assertEqual((row.score, row.parts), (8.5, 2))
+        self.assertEqual((row.score, row.parts, row.started), (8.5, 2, "2011-01-01"))
         self.assertIn("8.5 · 2 parts", self.call("GET", "/").text)
 
     def test_small_extras_do_not_count(self):
@@ -110,6 +110,21 @@ class SeriesTest(unittest.TestCase):
         with patch.dict(MEDIA, seasons, clear=True):
             self.assertEqual(self.refresh(), 1)
         self.assertEqual([(row.title, row.parts) for row in Series.query], [("Long 0", 10)])
+
+    def test_root_with_a_root_of_its_own(self):
+        # From the film, the special is the only thing found above it. From the special, the show is.
+        titles = {
+            201: media(201, "Show", 80, ("SIDE_STORY", 202), year=2000),
+            202: media(202, "Special", 70, ("PARENT", 201), ("SIDE_STORY", 203), year=2001),
+            203: media(203, "Film", 60, ("PARENT", 202), format="MOVIE", year=2002),
+        }
+
+        def root(id):
+            return anilist.title(titles[{201: 201, 202: 201, 203: 202}[int(id)]])
+
+        with patch.dict(MEDIA, titles, clear=True), patch("app.anilist.franchise_root", side_effect=root):
+            self.assertEqual(self.refresh(), 1)
+        self.assertEqual([(row.title, row.score, row.parts) for row in Series.query], [("Show", 7, 3)])
 
     def test_genre_matches_if_any_part_has_it(self):
         self.refresh()
@@ -138,15 +153,12 @@ class SeriesTest(unittest.TestCase):
         self.assertIn("Frieren", page)
         self.assertNotIn("Hide my series", page)
 
-    def test_old_recommend_link(self):
-        self.client = app.test_client()
-        self.assertEqual(self.call("GET", "/recommend").location, "/?hide=1")
-
     def test_pages_never_ask_anilist(self):
         self.assertIn("being put together", self.call("GET", "/").text)
+        self.assertIn("being put together", self.call("GET", "/recommend").text)
         self.refresh()
         self.fetch.reset_mock()
-        for path in ("/", "/?genre=Drama", "/?hide=1"):
+        for path in ("/", "/?genre=Drama", "/?hide=1", "/recommend", "/profile"):
             self.assertEqual(self.call("GET", path).status_code, 200)
         self.fetch.assert_not_called()
 

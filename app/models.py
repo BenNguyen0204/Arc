@@ -30,6 +30,7 @@ class User(UserMixin, db.Model):
     banner = db.deferred(db.Column(db.LargeBinary))
     avatar_at = timestamp()  # when it was uploaded; empty means there is no picture
     banner_at = timestamp()
+    discover_sort = db.Column(db.Text)  # the last sort picked on Discover, a key of series.SORTS
     created_at = created()
 
     # "Ben" and "ben" count as the same name.
@@ -124,7 +125,7 @@ class PostRead(db.Model):
 
 
 class Series(db.Model):
-    """One story on the Discover page, all its seasons and films together. Shared by everyone. See series.py."""
+    """One story on Discover and Recommend, all its seasons and films together. Shared by everyone. See series.py."""
     __tablename__ = "series"
     root_id = db.Column(db.Integer, primary_key=True, autoincrement=False)  # AniList id of the franchise root
     title = db.Column(db.Text, nullable=False)
@@ -134,6 +135,7 @@ class Series(db.Model):
     parts = db.Column(db.Integer, nullable=False)  # how many that are
     popularity = db.Column(db.Integer, nullable=False)  # of the best known part
     genres = db.Column(db.Text, nullable=False)  # "Action, Comedy", most common first
+    started = db.Column(db.Text)  # when its newest part that is out started, such as "2026-10-03". Empty if unknown
     updated_at = timestamp(nullable=False)
 
 
@@ -142,6 +144,22 @@ class SeriesPart(db.Model):
     __tablename__ = "series_parts"
     external_id = db.Column(db.Text, primary_key=True)
     root_id = db.Column(db.ForeignKey("series.root_id"), nullable=False, index=True)
+
+
+class HiddenSeries(db.Model):
+    """A series someone is not interested in."""
+    __tablename__ = "hidden_series"
+    user_id = db.Column(db.ForeignKey("users.id"), primary_key=True)
+    # Not a foreign key: the series table is filled again every day.
+    root_anilist_id = db.Column(db.Integer, primary_key=True, autoincrement=False)
+    hidden_at = timestamp(nullable=False, server_default=db.func.now())
+
+
+class HiddenGenre(db.Model):
+    """A genre someone doesn't want to see."""
+    __tablename__ = "hidden_genres"
+    user_id = db.Column(db.ForeignKey("users.id"), primary_key=True)
+    genre = db.Column(db.Text, primary_key=True)
 
 
 class AnilistCache(db.Model):

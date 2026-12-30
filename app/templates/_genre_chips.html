@@ -1,7 +1,8 @@
-{# Genre filter. tab and hide keep the current tab and "Hide my series" in the address. #}
+{# Genre filter. tab, hide and sort keep the other choices in the address. #}
 <form class="chips" role="group" aria-label="Genre">
   {% if tab %}<input type="hidden" name="tab" value="{{ tab }}">{% endif %}
   {% if hide %}<input type="hidden" name="hide" value="1">{% endif %}
+  {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
   <button aria-pressed="{{ 'false' if genre else 'true' }}">All</button>
   {% for g in genres %}
   <button name="genre" value="{{ g }}" aria-pressed="{{ 'true' if g == genre else 'false' }}">{{ g }}</button>

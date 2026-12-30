@@ -8,13 +8,21 @@
   {% endfor %}
 </div>
 {% include "_genre_chips.html" %}
-{% if current_user.is_authenticated %}
-<form class="chips">
-  <input type="hidden" name="tab" value="{{ tab }}">
-  {% if genre %}<input type="hidden" name="genre" value="{{ genre }}">{% endif %}
-  <button {% if not hide %}name="hide" value="1"{% endif %} aria-pressed="{{ 'true' if hide else 'false' }}">Hide my series</button>
-</form>
-{% endif %}
+<div class="chips">
+  <div class="sorts" role="group" aria-label="Sort">
+    {% for key, (label, _) in sorts.items() %}
+    <a href="{{ url_for('discover', tab=tab, genre=genre, hide=1 if hide else None, sort=key) }}" {% if key == sort %}aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </div>
+  {% if current_user.is_authenticated %}
+  <form>
+    <input type="hidden" name="tab" value="{{ tab }}">
+    {% if genre %}<input type="hidden" name="genre" value="{{ genre }}">{% endif %}
+    <button {% if not hide %}name="hide" value="1"{% endif %} aria-pressed="{{ 'true' if hide else 'false' }}">Hide my series</button>
+  </form>
+  {% endif %}
+</div>
 {% set ranked = true %}
 {% include "_top_list.html" %}
+{% if current_user.is_authenticated %}<script src="{{ url_for('static', filename='hide.js') }}"></script>{% endif %}
 {% endblock %}
