@@ -11,8 +11,30 @@ function say(text, role) {
   toast.role = role;
   toast.textContent = text;
   if (role === "status") toast.style.animation = "none"; // stays until the upload is done
-  (editDialog.open ? editDialog : document.body).append(toast);
+  (document.querySelector("dialog[open]") ?? document.body).append(toast);
 }
+
+// Hidden series: a box with all of them, each with Unhide.
+const hiddenDialog = document.getElementById("hidden-dialog");
+document.getElementById("show-hidden").addEventListener("click", () => hiddenDialog.showModal());
+hiddenDialog.querySelector(".add-head button").addEventListener("click", () => hiddenDialog.close());
+hiddenDialog.querySelector(".titles").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-unhide]");
+  if (!button) return;
+  button.disabled = true;
+  try {
+    await sendForm(button.dataset.unhide, { hide: "0" });
+    const row = button.closest("li");
+    const next = row.nextElementSibling ?? row.previousElementSibling;
+    row.remove();
+    (next?.querySelector("button") ?? hiddenDialog.querySelector(".add-head button")).focus();
+    document.querySelector("[data-hidden-count]").textContent = hiddenDialog.querySelectorAll("li").length;
+    hiddenDialog.querySelector(".empty").hidden = next !== null;
+  } catch (error) {
+    button.disabled = false;
+    say(saveError(error), "alert");
+  }
+});
 
 async function shrink(file, width, height) {
   const picture = await createImageBitmap(file); // fails if the browser can't read the file

@@ -114,8 +114,7 @@ def hide_series(root_id):
     if db.session.get(Series, root_id) is None:
         abort(404)
     series_lists.set_hidden(current_user.id, root_id, request.form.get("hide") != "0")
-    # hide.js stays on its page. The Unhide buttons on Profile are plain forms.
-    return redirect(url_for("profile") + "#hidden") if "back" in request.form else ("", 204)
+    return "", 204
 
 
 @app.post("/hidden-genres")

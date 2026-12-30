@@ -12,7 +12,7 @@ from unittest.mock import patch
 from werkzeug.serving import WSGIRequestHandler, make_server
 
 from app import anilist, series
-from app.models import Collection, Entry, GenreList, Series, SeriesPart, db
+from app.models import Collection, Entry, GenreList, HiddenSeries, Series, SeriesPart, db
 from tests import app
 from tests.test_series import media
 
@@ -237,6 +237,36 @@ class BrowserTest(unittest.TestCase):
           check(await page.locator(".more").isHidden(), "the line is gone");
           check(await page.evaluate(() => window.neverReloaded), "no reload");
         """)
+
+    def test_unhide_in_the_box_on_profile(self):
+        self.run_code(HELPERS + """
+          await page.goto(ADDRESS + "/");
+          for (const n of [1, 2]) {
+            const saved = page.waitForResponse("**/hidden-series/*");
+            await row(n).getByRole("button", { name: "Not interested" }).click();
+            await saved;
+          }
+          await page.goto(ADDRESS + "/profile");
+          const box = page.locator("#hidden-dialog");
+          const open = page.locator("#show-hidden");
+          check(!(await page.getByText("Series 1", { exact: true }).isVisible()), "only the button at first");
+          same(await open.innerText(), "Hidden series (2)", "button");
+          await open.click();
+          same(await box.locator("li").count(), 2, "rows");
+          await page.context().route("**/hidden-series/*", (route) => route.abort());
+          await box.getByRole("button", { name: "Unhide Series 1" }).click();
+          await box.getByText("Couldn’t save that").waitFor();
+          same(await box.locator("li").count(), 2, "rows after a failed save");
+          await page.context().unroute("**/hidden-series/*");
+          await box.getByRole("button", { name: "Unhide Series 1" }).click();
+          await box.getByText("Series 1", { exact: true }).waitFor({ state: "detached" });
+          check(await box.isVisible(), "the box stays open");
+          await box.getByRole("button", { name: "Unhide Series 2" }).click();
+          await box.getByText("show up here").waitFor();
+          await box.getByRole("button", { name: "Close" }).click();
+          same(await open.innerText(), "Hidden series (0)", "button");
+        """)
+        self.assertEqual(HiddenSeries.query.count(), 0)
 
     def test_a_failed_save_keeps_the_box_open(self):
         self.run_code(HELPERS + """

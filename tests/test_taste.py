@@ -62,9 +62,11 @@ class TasteTest(unittest.TestCase):
 
     def test_unhide_on_profile(self):
         self.call("POST", "/hidden-series/1")
-        response = self.call("POST", "/hidden-series/1", data={"hide": "0", "back": "1"})
-        self.assertEqual(response.location, "/profile#hidden")
-        self.assertNotIn("Unhide", self.call("GET", "/profile").text)
+        self.assertIn("<span data-hidden-count>1</span>", self.call("GET", "/profile").text)
+        self.call("POST", "/hidden-series/1", data={"hide": "0"})
+        page = self.call("GET", "/profile").text
+        self.assertIn("<span data-hidden-count>0</span>", page)
+        self.assertNotIn("data-unhide", page)
 
     def test_hidden_series_stays_hidden_when_its_root_changes(self):
         self.call("POST", "/hidden-series/1")

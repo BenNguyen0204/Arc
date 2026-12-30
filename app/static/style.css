@@ -408,7 +408,7 @@ select.dropped { color: #B23A3A; }
 #edit-dialog label { margin-top: 8px; }
 #edit-dialog input { display: block; width: 100%; height: 46px; margin: 6px 0 12px; padding: 0 12px; border: 1px solid #9A95AA; border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 16px; }
 #edit-dialog form:last-of-type { justify-content: flex-end; }
-#edit-dialog .toast { color: #FFFFFF; }
+#edit-dialog .toast, #hidden-dialog .toast { color: #FFFFFF; }
 .counts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 8px; color: var(--muted); font-size: 15px; }
 .counts strong, .legend strong { color: var(--ink); }
 .stats { padding: 20px; }
@@ -480,14 +480,14 @@ dialog .primary { width: auto; height: 44px; margin: 0; border-color: var(--viol
 p.toast { margin: 0; padding: 14px 20px; }
 .toast button { flex-shrink: 0; height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: #FFFFFF; color: var(--ink); font-size: 15px; font-weight: 700; }
 /* The Add box: the checklist scrolls, its title and Save stay in view */
-html:has(#add-box[open]) { overflow: hidden; scrollbar-gutter: stable; } /* the page behind keeps its place */
-#add-box { width: min(640px, calc(100% - 24px)); max-height: min(760px, calc(100dvh - 24px)); padding: 0; overflow: hidden; }
-#add-box[open] { display: flex; flex-direction: column; }
+html:has(#add-box[open], #hidden-dialog[open]) { overflow: hidden; scrollbar-gutter: stable; } /* the page behind keeps its place */
+#add-box, #hidden-dialog { width: min(640px, calc(100% - 24px)); max-height: min(760px, calc(100dvh - 24px)); padding: 0; overflow: hidden; }
+#add-box[open], #hidden-dialog[open] { display: flex; flex-direction: column; }
 .add-head { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 20px; border-bottom: 1px solid var(--line); }
 .add-head h2 { flex: 1; min-width: 0; }
-#add-close { display: grid; flex-shrink: 0; place-items: center; width: 44px; padding: 0; border: 0; }
-#add-close:hover { background: var(--field); }
-#add-body { min-height: 0; overflow-y: auto; }
+.add-head button { display: grid; flex-shrink: 0; place-items: center; width: 44px; padding: 0; border: 0; }
+.add-head button:hover { background: var(--field); }
+#add-body, #hidden-dialog .titles { min-height: 0; overflow-y: auto; }
 #add-body form { display: block; }
 #add-body p { margin: 0; }
 #add-body h2 { padding: 16px 20px 4px; font-size: 18px; }

@@ -79,20 +79,27 @@
   </div>
 </section>
 {% endif %}
-<section class="stats" id="hidden" aria-labelledby="hidden-title">
-  <h2 id="hidden-title">Hidden series</h2>
-  {% if not hidden_series %}<p>Series you mark “Not interested” show up here.</p>{% endif %}
+<section class="stats">
+  <div class="series-edit"><button type="button" id="show-hidden">Hidden series (<span data-hidden-count>{{ hidden_series|length }}</span>)</button></div>
 </section>
-{% for series in hidden_series %}
-<div class="title-row">
-  <img src="{{ series.cover_url }}" alt="" loading="lazy">
-  <span>{{ series.title }}</span>
-  <form method="post" action="{{ url_for('hide_series', root_id=series.root_id) }}">
-    <input type="hidden" name="back" value="1">
-    <button name="hide" value="0" aria-label="Unhide {{ series.title }}">Unhide</button>
-  </form>
-</div>
-{% endfor %}
+<dialog id="hidden-dialog" aria-labelledby="hidden-title">
+  <div class="add-head">
+    <h2 id="hidden-title" tabindex="-1" autofocus>Hidden series</h2>
+    <button type="button" aria-label="Close">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+    </button>
+  </div>
+  <ul class="titles">
+    {% for series in hidden_series %}
+    <li class="title-row">
+      <img src="{{ series.cover_url }}" alt="" loading="lazy">
+      <span>{{ series.title }}</span>
+      <button type="button" data-unhide="{{ url_for('hide_series', root_id=series.root_id) }}" aria-label="Unhide {{ series.title }}">Unhide</button>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="empty"{% if hidden_series %} hidden{% endif %}>Series you mark “Not interested” show up here.</p>
+</dialog>
 <dialog id="edit-dialog" aria-labelledby="edit-title">
   <h2 id="edit-title">Edit profile</h2>
   {% for kind, name, width, height, saved in [

@@ -93,7 +93,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] Genre, sort and “Hide my series” stay on together, and in the address, so Back and reload show the same list. Opening Discover from the menu starts fresh.
 - [ ] Discover and Library come back to the same place after Back, a reload, or the arrow on a series page.
 - [ ] When a series leaves the list (“Not interested”, or added while “Hide my series” is on), its row closes without a reload, the next best series comes in at the bottom and the ranks are counted again. Undo puts it back in its old place.
-- [ ] “Not interested” hides a series, with Undo for 5 seconds. Profile lists hidden series, each with Unhide.
+- [ ] “Not interested” hides a series, with Undo for 5 seconds. The “Hidden series” button on Profile opens a box that lists them, each with Unhide.
 - [ ] “Genres I don’t want to see” on Profile hides every series with that genre, and its button on Discover.
 - [ ] The app builds the list in the background, once a day, and on the first visit after the server slept. The page only reads the database.
 - [ ] Every genre shows 50 series. “All” has series with more than 50,000 AniList users. Genres with fewer than 100 of those, such as Mecha, also get titles with more than 5,000 users.
