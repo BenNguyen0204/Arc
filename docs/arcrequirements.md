@@ -80,14 +80,14 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] Save sends everything in one request, then shows “Saved”, or “Removed. Undo” if something was removed.
 - [ ] Music videos and trailers (AniList format MUSIC) and titles linked only as CHARACTER or OTHER are not listed.
 
-## Discover and Recommend
+## Discover
 
-- [ ] Both show series, not seasons. Titles are grouped by their main title (see Grouping into series), with its name and poster.
-- [ ] Series score: the plain average of the AniList scores of its TV, TV short, ONA and movie parts. Parts without a score are skipped. The row says how many counted: “8.7 · 5 parts”.
+- [ ] It shows series, not seasons. Titles are grouped by their main title (see Grouping into series), with its name and poster.
+- [ ] Series score: the plain average of the AniList scores of its TV and movie parts. ONA and TV shorts only count if more than 50,000 AniList users have them. Manga, light novels and parts without a score never count. The row says how many counted: “8.7 · 5 parts”.
 - [ ] A series has a genre if any of those parts has it.
-- [ ] Discover: the 50 best series. Ones you have any part of say “In library”.
-- [ ] Recommend: the 20 best series in a genre that you have no part of. New seasons of series you have only show in Releases.
-- [ ] The app builds the lists in the background, once a day. The pages only read the database.
+- [ ] The 50 best series. Ones you have any part of say “In library”.
+- [ ] “Hide my series” (when logged in) shows the 50 best that you have no part of. New seasons of series you have only show in Releases.
+- [ ] The app builds the list in the background, once a day. The page only reads the database.
 
 ## Releases feed
 
@@ -117,7 +117,7 @@ For you:
 - [ ] **How you rate:** a bar chart of how many entries got each score from 1 to 10, plus your overall average.
 - [ ] **What you log:** a bar split by type (Anime, Manga, Light novel, TV, Films, Books) with counts, and total manga chapters read.
 - [ ] **Your top three** series by average score; on a tie, the one with more rated entries.
-- [ ] **Favourite genre**, the same one Recommend starts with.
+- [ ] **Favourite genre**: the best rated one, from at least 3 rated entries.
 - [ ] Removed series and entries never count.
 - [ ] All stats recalculate when you change a rating or progress.
 
@@ -156,7 +156,7 @@ A user has many collections (series); a collection has many entries; feed posts 
 | anilist\_cache | anilist\_id, data (JSON: the title and the ids it links to), fetched\_at. Reused for 1 day if RELEASING or NOT\_YET\_RELEASED, otherwise 7 days. Shared by all users |
 | entry\_genres | entry\_id, genre (one row per genre, from AniList) |
 | feed\_posts | id, source, external\_id (the title in the library), kind (new season / next episode / new chapters / new volumes), number (episode, chapter or volume; for a new season its AniList id), title, body, release\_at, when (out / upcoming), created\_at. Unique on source, external\_id, kind and number. Shared by all users |
-| series | root\_id (AniList id of the main title), title, cover\_url, first\_id (first anime, for “Add to library”), score, parts (how many have a score), popularity, genres, updated\_at. Shared by all users |
+| series | root\_id (AniList id of the main title), title, cover\_url, first\_id (first anime, for “Add to library”), score, parts (how many count), popularity, genres, updated\_at. Shared by all users |
 | series\_parts | external\_id, root\_id: which series each AniList title belongs to |
 | post\_reads | user\_id, post\_id, read\_at |
 

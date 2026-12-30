@@ -14,7 +14,7 @@ def media(id, *genres):
         "id": id, "type": "ANIME", "format": "TV", "startDate": {"year": 2020},
         "title": {"romaji": f"Title {id}.", "english": None},
         "coverImage": {"large": f"https://img/{id}.jpg", "color": None},
-        "averageScore": 86, "popularity": 1000 - id, "genres": list(genres), "relations": {"edges": []},
+        "averageScore": 86, "popularity": 90000 - id, "genres": list(genres), "relations": {"edges": []},
     }
 
 
@@ -29,7 +29,7 @@ def fake_request(query, genres=None, ids=None, page=1, popularity=None):
     return {"Page": {"media": found[(page - 1) * 50:page * 50]}}
 
 
-class RecommendTest(unittest.TestCase):
+class GenresTest(unittest.TestCase):
     def setUp(self):
         context = app.app_context()
         context.push()
@@ -68,19 +68,6 @@ class RecommendTest(unittest.TestCase):
         db.session.commit()
         return collection
 
-    def test_login_required_and_top_is_gone(self):
-        response = self.call("GET", "/recommend", app.test_client())
-        self.assertTrue(response.location.startswith("/login"))
-        self.assertEqual(self.call("GET", "/top").status_code, 404)
-
-    def test_empty_library_starts_with_action(self):
-        page = self.call("GET", "/recommend").text
-        self.assertIn('aria-pressed="true">Action<', page)
-        self.assertIn("Your favourite genre: N/A", page)
-        self.assertIn("Title 99.", page)
-        self.assertIn("8.6", page)
-        self.assertNotIn("Hentai", page)
-
     def test_favourite_needs_three_ratings(self):
         # Drama has the best average but only two ratings. Bob's and deleted entries must not count.
         self.own((201, 10, ["Drama"]), (202, 10, ["Drama"]), (203, None, ["Drama"]),
@@ -90,45 +77,30 @@ class RecommendTest(unittest.TestCase):
         self.own(*[(i, 10, ["Action"]) for i in range(301, 311)], name="bob")
         self.own(*[(i, 10, ["Drama"]) for i in range(401, 404)]).deleted_at = db.func.now()
         db.session.commit()
-        page = self.call("GET", "/recommend").text
+        page = self.call("GET", "/profile").text
         self.assertIn("Your favourite genre: Fantasy (avg 8.7 over 3 rated entries)", page)
-        self.assertIn('aria-pressed="true">Fantasy<', page)
 
-        page = self.call("GET", "/recommend?genre=Action").text
-        self.assertIn('aria-pressed="true">Action<', page)
-        self.assertEqual(page.count('aria-pressed="true"'), 1)
-        self.assertIn("Your favourite genre: Fantasy", page)
+    def test_favourite_without_ratings(self):
+        self.own((201, None, ["Drama"]))
+        self.assertIn("Your favourite genre: N/A", self.call("GET", "/profile").text)
 
-    def test_most_common_genre_without_ratings(self):
-        self.own((201, None, ["Drama"]), (202, None, ["Drama", "Action"]))
-        page = self.call("GET", "/recommend").text
-        self.assertIn("Your favourite genre: N/A", page)
-        self.assertIn('aria-pressed="true">Drama<', page)
-
-    def test_owned_titles_are_skipped(self):
-        self.own(*[(i, None, ["Fantasy"]) for i in range(1, 36)])
-        page = self.call("GET", "/recommend?genre=Fantasy").text
-        self.assertEqual(page.count('class="ring"'), 20)
-        for id, shown in ((35, False), (36, True), (55, True), (56, False)):
+    def test_hiding_still_shows_50(self):
+        self.own(*[(i, None, ["Fantasy"]) for i in range(1, 6)])
+        page = self.call("GET", "/?genre=Fantasy&hide=1").text
+        self.assertEqual(page.count('class="ring"'), 50)
+        for id, shown in ((5, False), (6, True), (55, True), (56, False)):
             self.assertEqual(f"Title {id}." in page, shown, id)
 
-    def test_added_title_disappears_without_calling_anilist(self):
-        self.assertIn("Title 1.", self.call("GET", "/recommend?genre=Fantasy").text)
+    def test_hidden_as_soon_as_it_is_added(self):
+        self.assertIn("Title 1.", self.call("GET", "/?hide=1").text)
         self.call("POST", "/collections", data={"external_id": "1"})
-        calls = self.request.call_count
-        response = self.call("GET", "/recommend?genre=Fantasy")
+        response = self.call("GET", "/?hide=1")
         self.assertNotIn("Title 1.", response.text)
-        self.assertIn("Title 21.", response.text)
         self.assertEqual(response.headers["Cache-Control"], "no-store")
-        self.assertEqual(self.request.call_count, calls)
 
     def test_nothing_left(self):
         self.own((99, None, ["Action"]))
-        self.assertIn("You&#39;ve seen all the top Action anime. Try another genre.",
-                      self.call("GET", "/recommend").text)
-
-    def test_made_up_genre_is_rejected(self):
-        self.assertEqual(self.call("GET", "/recommend?genre=Nope").status_code, 404)
+        self.assertIn("You have all of these already", self.call("GET", "/?genre=Action&hide=1").text)
 
     def test_backfill(self):
         self.own((1, None, []), (99, None, []), (4, None, ["Kept"]))

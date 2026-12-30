@@ -7,8 +7,14 @@
   <a href="{{ url_for('discover', tab=key) }}" {% if key == tab %}aria-current="page"{% endif %}><span>{{ label }}</span></a>
   {% endfor %}
 </div>
-{% set show_all = true %}
 {% include "_genre_chips.html" %}
+{% if current_user.is_authenticated %}
+<form class="chips">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  {% if genre %}<input type="hidden" name="genre" value="{{ genre }}">{% endif %}
+  <button {% if not hide %}name="hide" value="1"{% endif %} aria-pressed="{{ 'true' if hide else 'false' }}">Hide my series</button>
+</form>
+{% endif %}
 {% set ranked = true %}
 {% include "_top_list.html" %}
 {% endblock %}

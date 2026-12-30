@@ -1,4 +1,4 @@
-"""Series for Discover and Recommend: every season and film of a story as one row, with one score.
+"""Series for the Discover page: every season and film of a story as one row, with one score.
 
 Built in the background by refresh() and saved, so the pages only read the database.
 """
@@ -12,15 +12,14 @@ from app.models import Collection, Entry, Series, SeriesPart, db
 
 MAX_AGE = timedelta(days=1)
 SCORED_FORMATS = ("TV", "TV_SHORT", "ONA", "MOVIE")
-RECOMMEND_POPULARITY = 30000  # how many AniList users have the best known part in their list
-DISCOVER_POPULARITY = 50000
+POPULARITY = 50000  # how many AniList users have the best known part in their list
 
 
 def refresh():
     """Groups all popular anime into series and saves them. Takes minutes. Returns how many series there are."""
     g.anilist_patient = True
     try:
-        popular = anilist.popular_ids(RECOMMEND_POPULARITY)
+        popular = anilist.popular_ids(POPULARITY)
         # Library titles too, so each one is matched to its series however far from it AniList links it.
         library = {int(id) for id, in db.session.query(Entry.external_id).filter_by(source="anilist").distinct()}
         franchises = anilist.franchises(popular, library)
@@ -53,9 +52,13 @@ def refresh_if_old():
 
 
 def _series(root, parts, now):
-    """The row to save, or None if no part has a score."""
+    """The row to save, or None if no part counts towards the score."""
     anime = [part for part in parts if part["type"] == "ANIME" and part["format"] in SCORED_FORMATS]
-    scores = [part["averageScore"] for part in anime if part.get("averageScore")]
+    # Small web extras would pull a series down as much as a whole season, so short formats must be well known to count.
+    scores = [
+        part["averageScore"] for part in anime if part.get("averageScore")
+        and (part["format"] in ("TV", "MOVIE") or (part.get("popularity") or 0) > POPULARITY)
+    ]
     if not scores:
         return None
     genres = Counter(genre for part in anime for genre in part["genres"])
@@ -76,18 +79,6 @@ def updated_at():
     return last and last.replace(tzinfo=last.tzinfo or timezone.utc)
 
 
-def _best(genre):
-    query = Series.query.order_by(Series.score.desc(), Series.popularity.desc())
-    if genre:  # any part has it. The commas keep a genre from matching part of another one's name.
-        query = query.filter((", " + Series.genres + ", ").contains(f", {genre}, ", autoescape=True))
-    return query
-
-
-def top_anime(genre=None):
-    """The 50 best series for Discover. Returns (rows, updated_at, ok), like the lists in anilist.py."""
-    return _best(genre).filter(Series.popularity > DISCOVER_POPULARITY).limit(50).all(), updated_at(), True
-
-
 def owned_roots(user_id):
     """A query for the root ids of every series this user has any part of."""
     return db.session.query(SeriesPart.root_id).join(Entry, Entry.external_id == SeriesPart.external_id).join(
@@ -98,6 +89,11 @@ def owned_roots(user_id):
     )
 
 
-def recommendations(genre, user_id):
-    """The 20 best series in a genre that this user has no part of."""
-    return _best(genre).filter(Series.root_id.notin_(owned_roots(user_id))).limit(20).all()
+def top_anime(genre=None, hide_for=None):
+    """The 50 best series, without the ones this user id has any part of. Returns (rows, updated_at, ok), like the lists in anilist.py."""
+    query = Series.query.filter(Series.popularity > POPULARITY)
+    if genre:  # any part has it. The commas keep a genre from matching part of another one's name.
+        query = query.filter((", " + Series.genres + ", ").contains(f", {genre}, ", autoescape=True))
+    if hide_for:
+        query = query.filter(Series.root_id.notin_(owned_roots(hide_for)))
+    return query.order_by(Series.score.desc(), Series.popularity.desc()).limit(50).all(), updated_at(), True

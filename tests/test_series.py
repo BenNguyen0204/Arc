@@ -1,4 +1,4 @@
-"""Series on Discover and Recommend. Uses a temporary in-memory database and a fake AniList."""
+"""Series on Discover. Uses a temporary in-memory database and a fake AniList."""
 import unittest
 from datetime import timedelta
 from unittest.mock import patch
@@ -26,7 +26,7 @@ MEDIA = {m["id"]: m for m in (
     media(5, "Gintama OVA", 10, ("PARENT", 2), format="OVA", year=2012, popularity=100),
     media(10, "Frieren", 91, ("SEQUEL", 11), ("CHARACTER", 2), year=2023),
     media(11, "Frieren Season 2", 93, ("PREQUEL", 10), year=2026),
-    media(20, "Less known", 95, popularity=40000),
+    media(20, "Less known", 95, popularity=50000),
     media(21, "Not rated yet", None),
 )}
 
@@ -70,7 +70,7 @@ class SeriesTest(unittest.TestCase):
         return collection
 
     def test_seasons_become_one_series(self):
-        self.assertEqual(self.refresh(), 3)
+        self.assertEqual(self.refresh(), 2)
         row = db.session.get(Series, 1)
         self.assertEqual((row.title, row.cover_url, row.first_id), ("Gintama", "https://img/1.jpg", "2"))
         self.assertEqual({p.external_id for p in SeriesPart.query.filter_by(root_id=1)}, {"1", "2", "3", "4", "5"})
@@ -85,6 +85,21 @@ class SeriesTest(unittest.TestCase):
         # 80 and 90. Not the film without a score, the OVA or the manga.
         self.assertEqual((row.score, row.parts), (8.5, 2))
         self.assertIn("8.5 · 2 parts", self.call("GET", "/").text)
+
+    def test_small_extras_do_not_count(self):
+        extras = {
+            12: media(12, "Mini", 70, ("PARENT", 10), format="ONA", popularity=11000),
+            13: media(13, "Short", 60, ("PARENT", 10), format="TV_SHORT", popularity=11000),
+            14: media(14, "Big web season", 80, ("PREQUEL", 11), format="ONA"),
+            15: media(15, "Manga", 20, ("PARENT", 10), type="MANGA", format="MANGA", year=2024),
+            16: media(16, "Novel", 10, ("PARENT", 15), type="MANGA", format="NOVEL", year=2025),
+        }
+        first = media(10, "Frieren", 91, ("SEQUEL", 11), *(("SIDE_STORY", id) for id in extras), year=2023)
+        with patch.dict(MEDIA, extras | {10: first}):
+            self.refresh()
+        row = db.session.get(Series, 10)
+        self.assertEqual((row.score, row.parts), (8.8, 3))  # 91, 93 and 80
+        self.assertEqual(SeriesPart.query.filter_by(root_id=10).count(), 7)  # they still belong to the series
 
     def test_long_series_stays_one(self):
         # More than the 6 hops franchise_root walks, so the last seasons don't find the first one.
@@ -102,28 +117,36 @@ class SeriesTest(unittest.TestCase):
         self.assertIn("https://img/1.jpg", page)
         self.assertNotIn("Frieren", page)
 
-    def test_series_in_library_is_not_recommended(self):
+    def test_hide_my_series(self):
         self.refresh()
-        page = self.call("GET", "/recommend?genre=Action").text
-        for title in ("Frieren", "Gintama", "Less known"):
-            self.assertIn(title, page)
         collection = self.own(11)  # only season 2, and season 1 is the root
-        page = self.call("GET", "/recommend?genre=Action").text
-        self.assertNotIn("Frieren", page)
-        self.assertIn("Gintama", page)
         page = self.call("GET", "/").text
         self.assertIn("Frieren", page)
         self.assertEqual(page.count("In library"), 1)
+        page = self.call("GET", "/?hide=1").text
+        self.assertNotIn("Frieren", page)
+        self.assertIn("Gintama", page)
+        self.assertIn('name="hide" value="1"', page)  # the genre buttons keep it on
         collection.deleted_at = db.func.now()
         db.session.commit()
-        self.assertIn("Frieren", self.call("GET", "/recommend?genre=Action").text)
+        self.assertIn("Frieren", self.call("GET", "/?hide=1").text)
+
+    def test_visitors_have_nothing_to_hide(self):
+        self.refresh()
+        self.client = app.test_client()
+        page = self.call("GET", "/?hide=1").text
+        self.assertIn("Frieren", page)
+        self.assertNotIn("Hide my series", page)
+
+    def test_old_recommend_link(self):
+        self.client = app.test_client()
+        self.assertEqual(self.call("GET", "/recommend").location, "/?hide=1")
 
     def test_pages_never_ask_anilist(self):
         self.assertIn("being put together", self.call("GET", "/").text)
-        self.assertIn("being put together", self.call("GET", "/recommend").text)
         self.refresh()
         self.fetch.reset_mock()
-        for path in ("/", "/?genre=Drama", "/recommend"):
+        for path in ("/", "/?genre=Drama", "/?hide=1"):
             self.assertEqual(self.call("GET", path).status_code, 200)
         self.fetch.assert_not_called()
 

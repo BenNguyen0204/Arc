@@ -124,13 +124,13 @@ class PostRead(db.Model):
 
 
 class Series(db.Model):
-    """One story on Discover and Recommend, all its seasons and films together. Shared by everyone. See series.py."""
+    """One story on the Discover page, all its seasons and films together. Shared by everyone. See series.py."""
     __tablename__ = "series"
     root_id = db.Column(db.Integer, primary_key=True, autoincrement=False)  # AniList id of the franchise root
     title = db.Column(db.Text, nullable=False)
     cover_url = db.Column(db.Text)
     first_id = db.Column(db.Text, nullable=False)  # AniList id of the first anime, for "Add to library"
-    score = db.Column(db.Float, nullable=False)  # out of 10, the average of the parts that have a score
+    score = db.Column(db.Float, nullable=False)  # out of 10, the average of the parts that count, see series.py
     parts = db.Column(db.Integer, nullable=False)  # how many that are
     popularity = db.Column(db.Integer, nullable=False)  # of the best known part
     genres = db.Column(db.Text, nullable=False)  # "Action, Comedy", most common first

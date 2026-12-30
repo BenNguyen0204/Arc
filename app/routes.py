@@ -61,8 +61,8 @@ def logout():
     return redirect(url_for("login"))
 
 
-# One line per tab: address, label, a function that takes a genre (or None) and returns
-# (rows, updated_at, ok), and one that returns the genres.
+# One line per tab: address, label, a function that takes a genre and the id of a user whose series
+# to hide (both can be None) and returns (rows, updated_at, ok), and one that returns the genres.
 DISCOVER_TABS = {
     "anime": ("Top anime", series_lists.top_anime, anilist.anime_genres),
 }
@@ -78,16 +78,24 @@ def discover():
     genre = request.args.get("genre") or None
     if genre and genres and genre not in genres:
         abort(404)
-    owned = {id for id, in series_lists.owned_roots(current_user.id)} if current_user.is_authenticated else set()
-    return render_template(
-        "discover.html", tabs=DISCOVER_TABS, tab=tab, genres=genres, genre=genre,
-        **top_list(*get_rows(genre)) | {"owned": owned, "empty": not_ready()},
+    user_id = current_user.id if current_user.is_authenticated else None
+    hide = user_id is not None and "hide" in request.args
+    rows, updated_at, ok = get_rows(genre, user_id if hide else None)
+    if not updated_at:  # a new site
+        empty = "The list is being put together. Come back in about 10 minutes."
+    else:
+        empty = "You have all of these already. Try another genre." if hide else None
+    # Fresh, so a series you just added is marked or gone.
+    return fresh_page(
+        "discover.html", tabs=DISCOVER_TABS, tab=tab, genres=genres, genre=genre, hide=hide, empty=empty,
+        **top_list(rows, updated_at, ok) | {"owned": {id for id, in series_lists.owned_roots(user_id)} if user_id else set()},
     )
 
 
-def not_ready():
-    """What to say on a new site, while the first list is still being made."""
-    return None if series_lists.updated_at() else "The list is being put together. Come back in about 10 minutes."
+@app.get("/recommend")
+def recommend():
+    """This page is now the "Hide my series" button on Discover. Kept for old links."""
+    return redirect(url_for("discover", hide=1))
 
 
 def top_list(rows, updated_at, ok):
@@ -114,45 +122,11 @@ FAVOURITE_GENRE = db.text("""
     LIMIT 1
 """)
 
-MOST_COMMON_GENRE = db.text("""
-    SELECT entry_genres.genre, COUNT(*) AS entry_count
-    FROM entry_genres
-    JOIN entries ON entries.id = entry_genres.entry_id
-    JOIN collections ON collections.id = entries.collection_id
-    WHERE collections.user_id = :user_id
-      AND collections.deleted_at IS NULL
-      AND entries.deleted_at IS NULL
-    GROUP BY entry_genres.genre
-    ORDER BY entry_count DESC, entry_genres.genre
-    LIMIT 1
-""")
-
-
-def default_genre():
-    """Returns (genre, a line explaining why)."""
-    user = {"user_id": current_user.id}
-    row = db.session.execute(FAVOURITE_GENRE, user).first()
-    if row:
-        return row.genre, (
-            f"Your favourite genre: {row.genre} (avg {row.average:.1f} over {row.entry_count} rated entries)"
-        )
-    row = db.session.execute(MOST_COMMON_GENRE, user).first()
-    return row.genre if row else "Action", "Your favourite genre: N/A (not enough ratings yet)"
-
-
-@app.get("/recommend")
-def recommend():
-    genres = anilist.anime_genres()
-    default, reason = default_genre()
-    genre = request.args.get("genre") or default
-    if genres and genre not in genres:
-        abort(404)
-    rows = series_lists.recommendations(genre, current_user.id)
-    # Fresh, so a title you just added is gone.
-    return fresh_page(
-        "recommend.html", genres=genres, genre=genre, reason=reason, rows=rows, ok=True, hours=None, owned=set(),
-        empty=not_ready() or f"You've seen all the top {genre} anime. Try another genre.",
-    )
+def favourite_genre():
+    row = db.session.execute(FAVOURITE_GENRE, {"user_id": current_user.id}).first()
+    if not row:
+        return "Your favourite genre: N/A (not enough ratings yet)"
+    return f"Your favourite genre: {row.genre} (avg {row.average:.1f} over {row.entry_count} rated entries)"
 
 
 def fresh_page(template, **values):
@@ -658,8 +632,7 @@ def pick_entries(collection_id):
 
 @app.get("/profile")
 def profile():
-    _, genre = default_genre()
-    return fresh_page("profile.html", genre=genre, labels=TYPES, bio_length=BIO_LENGTH, **stats_for(current_user.id))
+    return fresh_page("profile.html", genre=favourite_genre(), labels=TYPES, bio_length=BIO_LENGTH, **stats_for(current_user.id))
 
 
 BIO_LENGTH = 160
