@@ -162,13 +162,6 @@ class HiddenSeries(db.Model):
     hidden_at = timestamp(nullable=False, server_default=db.func.now())
 
 
-class HiddenGenre(db.Model):
-    """A genre someone doesn't want to see."""
-    __tablename__ = "hidden_genres"
-    user_id = db.Column(db.ForeignKey("users.id"), primary_key=True)
-    genre = db.Column(db.Text, primary_key=True)
-
-
 class AnilistCache(db.Model):
     """AniList titles with the ids they link to, kept for 1 day while releasing or announced, else 7. Shared by everyone, so it has no user_id."""
     __tablename__ = "anilist_cache"

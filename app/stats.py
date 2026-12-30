@@ -36,21 +36,6 @@ ENTRIES_PER_TYPE = db.text("""
     GROUP BY entries.type
 """)
 
-# On a tie, the series with more rated entries wins.
-TOP_SERIES = db.text("""
-    SELECT collections.id, collections.name, collections.cover_url, collections.cover_color,
-           AVG(entries.rating) AS average
-    FROM collections
-    JOIN entries ON entries.collection_id = collections.id
-    WHERE collections.user_id = :user_id
-      AND collections.deleted_at IS NULL
-      AND entries.deleted_at IS NULL
-      AND entries.rating IS NOT NULL
-    GROUP BY collections.id
-    ORDER BY average DESC, COUNT(*) DESC, LOWER(collections.name)
-    LIMIT 3
-""")
-
 
 def stats_for(user_id):
     def rows(query):
@@ -60,5 +45,4 @@ def stats_for(user_id):
         "totals": rows(TOTALS)[0],
         "scores": {rating: count for rating, count in rows(ENTRIES_PER_SCORE)},
         "types": {type: count for type, count in rows(ENTRIES_PER_TYPE)},
-        "top": rows(TOP_SERIES),
     }

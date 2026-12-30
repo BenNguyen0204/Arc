@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% from "_ring.html" import ring %}
 {% block title %}Profile{% endblock %}
 {% macro tip(count, text) %}{{ count }} {{ "entry" if count == 1 else "entries" }} {{ text }} — click to see {{ "it" if count == 1 else "them" }}{% endmacro %}
 {% block content %}
@@ -55,32 +54,6 @@
   </ul>
   {% endif %}
 </section>
-<section class="stats" aria-labelledby="top">
-  <h2 id="top">Your top three</h2>
-  {% if not top %}<p>Your best rated series will show up here.</p>{% endif %}
-</section>
-{% for series in top %}
-<a class="title-row" href="{{ url_for('series', collection_id=series.id) }}">
-  <img src="{{ series.cover_url }}" alt="">
-  <span>{{ series.name }}</span>
-  {{ ring(series.average, series.cover_color) }}
-</a>
-{% endfor %}
-{% if genres or hidden_genres %}
-<section class="stats" id="genres" aria-labelledby="genres-title">
-  <h2 id="genres-title">Genres I don’t want to see</h2>
-  <p>Tap a genre to turn it off. Series with that genre are left out of Discover.</p>
-  <div class="genre-switches">
-    {% for name in (genres + hidden_genres|list)|unique|sort %}
-    {% set off = name in hidden_genres %}
-    <form method="post" action="{{ url_for('hide_genre') }}">
-      <input type="hidden" name="hide" value="{{ 0 if off else 1 }}">
-      <button name="genre" value="{{ name }}" aria-label="Hide {{ name }}" aria-pressed="{{ 'true' if off else 'false' }}">{{ name }}</button>
-    </form>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
 <section class="stats">
   <div class="series-edit"><button type="button" id="show-hidden">Hidden series (<span data-hidden-count>{{ hidden_series|length }}</span>)</button></div>
 </section>

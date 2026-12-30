@@ -87,12 +87,6 @@ class ProfileTest(unittest.TestCase):
             library = self.call(self.ana, "GET", f"/library?{query}").text
             self.assertEqual(re.search(r'id="match-count">(\d+) ', library)[1], count, query)
 
-    def test_top_three(self):
-        for title, *ratings in (("Low", 3), ("One nine", 9), ("Two nines", 9, 9), ("Ten", 10), ("Unrated", None)):
-            self.own(title, *(("anime", rating, "Completed", 0) for rating in ratings))
-        top = self.page().split("Your top three")[1]
-        self.assertEqual(re.findall("Ten|Two nines|One nine|Low|Unrated", top), ["Ten", "Two nines", "One nine"])
-
     def test_changes_show_at_once(self):
         self.own("Frieren", ("anime", 10, "Completed", 28))
         self.assertIn("Your average is 10.0", self.page())

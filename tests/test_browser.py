@@ -358,6 +358,48 @@ class BrowserTest(unittest.TestCase):
           same((await names()).split(",").sort().join(), "Series 2,Series 4", "films");
         """)
 
+    def test_genre_chips_in_library(self):
+        with app.app_context():
+            user = db.session.execute(db.text("SELECT id FROM users")).scalar()
+            for n in range(1, 5):  # 2 and 4 are also Drama
+                collection = Collection(user_id=user, name=f"Series {n}", category="anime", cover_url="/x.jpg")
+                db.session.add(collection)
+                db.session.flush()
+                db.session.add(Entry(collection_id=collection.id, source="anilist", external_id=str(n), type="anime",
+                                     title=f"Series {n}", status="Completed", rating=10 if n == 4 else 5, progress=0))
+            db.session.commit()
+        self.run_code(HELPERS + """
+          const names = () => page.locator(".library-row:visible").evaluateAll((all) => all.map((one) => one.dataset.name).sort().join());
+          const chip = (name) => page.getByRole("group", { name: "Genre" }).getByRole("link", { name });
+          await page.goto(ADDRESS + "/library");
+          same(await chip("Action").innerText(), "Action 4", "chip");
+          await page.fill("#library-q", "series");
+          await chip("Drama").click();
+          await page.waitForURL("**/library?*genre=drama*");
+          same(await names(), "Series 2,Series 4", "Drama");
+          await chip("Action").click();
+          await page.waitForURL("**/library?*genre=action,drama*");
+          same(await names(), "Series 2,Series 4", "both");
+          same(await page.inputValue("#library-q"), "series", "the search stays");
+          await page.reload();
+          same(await names(), "Series 2,Series 4", "after a reload");
+          await row(4).locator(".menu-button").click();
+          await row(4).getByRole("button", { name: "Remove from library" }).click();
+          await page.locator("#confirm .danger").click();
+          await row(4).waitFor({ state: "hidden" });
+          same(await chip("Drama").innerText(), "Drama 1", "count after removing");
+          await toast.getByRole("button", { name: "Undo" }).click();
+          await row(4).waitFor();
+          same(await chip("Drama").innerText(), "Drama 2", "count after Undo");
+          await chip("Action").click();
+          await page.waitForURL((url) => url.searchParams.get("genre") === "drama");
+          await page.goBack();
+          await page.waitForURL((url) => url.searchParams.get("genre") === "action,drama");
+          await chip("All").click();
+          await page.waitForURL((url) => !url.searchParams.has("genre"));
+          same(await names(), "Series 1,Series 2,Series 3,Series 4", "All");
+        """)
+
     def test_library_keeps_your_place(self):
         with app.app_context():
             user = db.session.execute(db.text("SELECT id FROM users")).scalar()

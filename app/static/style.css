@@ -285,9 +285,7 @@ h1:has(+ .tabs) { padding-bottom: 4px; border-bottom: 0; }
 
 /* Filter chips */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
-.chips button, .sorts a, .genre-switches button { height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid #CFCADC; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; }
-.genre-switches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.genre-switches button[aria-pressed="true"] { border-color: #B3261E; background: var(--surface); color: #B3261E; text-decoration: line-through; }
+.chips button, .sorts a { height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid #CFCADC; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; }
 .chips button[aria-pressed="true"], .sorts a[aria-current] { border-color: var(--ink); background: var(--ink); color: #FFFFFF; }
 
 /* Ranked rows with a score ring */

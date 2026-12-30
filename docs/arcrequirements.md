@@ -51,6 +51,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] A **New** badge shows when the series has unread news or new chapters past your progress.
 - [ ] Search box filters the list by name as you type, from the first letter; names that start with the text come first, then names that contain it; no match shows a message and a Clear search button.
 - [ ] Sort: Top rated, A to Z (ignoring a leading “The”), Most entries, Recently added.
+- [ ] Genre chips on top, only genres in your library, each with how many series it leaves: “Action 42”. Several can be on, then a series must have all of them. All turns them off. They are in the address (`/library?genre=action,drama`) and work together with the search, sort, tabs and other filters. A series has the genres it has on Discover; one that isn’t there gets them from its own entries by the same rule.
 - [ ] `/library?rating=10` and `/library?type=film` show only those entries, under their series. A chip on top says “Rated 10 · 92 entries” and clears the filter. Tabs, search and sort keep it.
 - [ ] A “…” menu on each row has “Remove from library”. The row goes away without reloading, with Undo for 5 seconds.
 - [ ] Clicking a row opens the series page, with a back button to the library.
@@ -95,7 +96,6 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] Discover and Library come back to the same place after Back, a reload, or the arrow on a series page.
 - [ ] When a series leaves the list (“Not interested”, or added while “Hide my series” is on), its row closes without a reload, the next best series comes in at the bottom and the ranks are counted again. Undo puts it back in its old place.
 - [ ] “Not interested” hides a series, with Undo for 5 seconds. The “Hidden series” button on Profile opens a box that lists them, each with Unhide.
-- [ ] “Genres I don’t want to see” on Profile hides every series with that genre, and its button on Discover.
 - [ ] The app builds the list in the background, once a day, and on the first visit after the server slept. The page only reads the database.
 - [ ] Every genre shows 50 series. “All” has series with more than 50,000 AniList users. Genres with fewer than 100 of those, such as Mecha, also get titles with more than 5,000 users.
 - [ ] If a genre still shows fewer than 50, the page shows those right away with “Loading more…” and adds the rest without a reload. If AniList fails, it says “Showing 18 series. More will load later.”
@@ -129,7 +129,6 @@ For you:
 - [ ] Headline counts: series, entries logged, entries finished.
 - [ ] **How you rate:** a bar chart of how many entries got each score from 1 to 10, plus your overall average. Clicking a bar opens Library with those entries.
 - [ ] **What you log:** a bar split by type (Anime, Manga, Light novel, TV, Films, Books) with counts, and total manga chapters read. Clicking a type opens Library with those entries.
-- [ ] **Your top three** series by average score; on a tie, the one with more rated entries.
 - [ ] **Favourite genre**: the best rated one, from at least 3 rated entries.
 - [ ] Removed series and entries never count.
 - [ ] All stats recalculate when you change a rating or progress.
@@ -172,7 +171,6 @@ A user has many collections (series); a collection has many entries; feed posts 
 | series | root\_id (AniList id of its first show, or first film), title, cover\_url, first\_id (the same, for “Add to library”), score, parts (how many count), popularity, genres, started, updated\_at. Shared by all users |
 | genre\_lists | genre, next\_page (of AniList’s list, empty if there are no more), updated\_at: genres that got less known series. Shared by all users |
 | hidden\_series | user\_id, root\_anilist\_id, hidden\_at |
-| hidden\_genres | user\_id, genre |
 | series\_parts | external\_id, root\_id: which series each AniList title belongs to |
 | post\_reads | user\_id, post\_id, read\_at |
 

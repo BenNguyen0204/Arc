@@ -9,11 +9,22 @@
   <a class="keep-q" data-count="{{ key }}" href="{{ url_for('library', tab=key, sort=sort, q=q or None, **filters) }}" {% if key == tab %}aria-current="page"{% endif %}><span>{{ label }} <small>{{ counts[key] }}</small></span></a>
   {% endfor %}
 </div>
-{% if filters %}
+{% if chips %}
+<div class="chips">
+  <div class="sorts" role="group" aria-label="Genre">
+    {% set others = {"tab": tab, "sort": sort, "q": q or None, "rating": filters.rating, "type": filters.type} %}
+    <a class="keep-q" href="{{ url_for('library', **others) }}" {% if not filters.genre %}aria-current="true"{% endif %}>All</a>
+    {% for name, count, on, genre in chips %}
+    <a class="keep-q" data-genre="{{ name }}" href="{{ url_for('library', genre=genre, **others) }}" {% if on %}aria-current="true"{% endif %}>{{ name }} <span>{{ count }}</span></a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% if filter_name %}
 {% set total = namespace(n=0) %}
 {% for row in rows %}{% set total.n = total.n + matches[row.Collection.id]|length %}{% endfor %}
 <div class="chips">
-  <a class="filter keep-q" href="{{ url_for('library', tab=tab, sort=sort, q=q or None) }}" title="Clear this filter">
+  <a class="filter keep-q" href="{{ url_for('library', tab=tab, sort=sort, q=q or None, genre=filters.genre) }}" title="Clear this filter">
     <span>{{ filter_name }} · <span id="match-count">{{ total.n }} {{ "entry" if total.n == 1 else "entries" }}</span></span>
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" role="img" aria-label="Clear"><path d="M6 6l12 12M18 6L6 18"></path></svg>
   </a>
@@ -36,7 +47,7 @@
 </div>
 {% for row in rows %}
 {% set series = row.Collection %}
-<div class="library-row" data-name="{{ series.name }}" data-row="{{ series.id }}" data-category="{{ series.category }}"{% if filters %} data-matches="{{ matches[series.id]|length }}"{% endif %}>
+<div class="library-row" data-name="{{ series.name }}" data-row="{{ series.id }}" data-category="{{ series.category }}" data-genres="{{ genres.get(series.id, [])|join(",") }}"{% if filter_name %} data-matches="{{ matches[series.id]|length }}"{% endif %}>
 <label class="pick" hidden><input type="checkbox" form="selected" name="collection_id" value="{{ series.id }}" aria-label="Select {{ series.name }}" autocomplete="off"></label>
 <a class="title-row" href="{{ url_for('series', collection_id=series.id) }}">
   <img src="{{ series.cover_url }}" alt="" loading="lazy">
@@ -58,7 +69,7 @@
 </div>
 </div>
 {% else %}
-<p class="empty">{{ "No entries match this filter." if filters and not counts.all else "Nothing in this tab yet." if counts.all else "Your library is empty." }}</p>
+<p class="empty">{{ "Nothing in your library matches this filter." if filters.values()|select|list and not counts.all else "Nothing in this tab yet." if counts.all else "Your library is empty." }}</p>
 {% endfor %}
 {% if rows %}
 <div class="no-match" id="no-match" role="status" hidden>

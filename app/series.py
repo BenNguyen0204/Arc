@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from flask import current_app, g
 
 from app import anilist
-from app.models import Collection, Entry, GenreList, HiddenGenre, HiddenSeries, Series, SeriesPart, db, insert
+from app.models import Collection, Entry, EntryGenre, GenreList, HiddenSeries, Series, SeriesPart, db, insert
 
 MAX_AGE = timedelta(days=1)
 SCORED_FORMATS = ("TV", "TV_SHORT", "ONA", "MOVIE")
@@ -152,6 +152,13 @@ def refresh_if_old():
     return True
 
 
+def _common(parts, root):
+    """The genres of a series, most common first, from the genres of each part and of its root."""
+    # One odd film out of 36 doesn't make Detective Conan a music series: a genre needs a tenth of the parts, or the root.
+    counts = Counter(genre for genres in parts for genre in genres)
+    return [genre for genre, count in counts.most_common() if count >= len(parts) / 10 or genre in root]
+
+
 def _series(parts):
     """The row to save, or None if no part counts towards the score."""
     anime = [part for part in parts if part["type"] == "ANIME" and part["format"] in SCORED_FORMATS]
@@ -164,9 +171,7 @@ def _series(parts):
     out = [part for part in main if part.get("status") != "NOT_YET_RELEASED"] or main
     root = min([part for part in out if part["format"] != "MOVIE"] or out, key=anilist.start)
     title = anilist.title(root)
-    # One odd film out of 36 doesn't make Detective Conan a music series: a genre needs a tenth of the parts, or the root.
-    genres = Counter(genre for part in main for genre in part["genres"])
-    genres = [genre for genre, count in genres.most_common() if count >= len(main) / 10 or genre in root["genres"]]
+    genres = _common([part["genres"] for part in main], root["genres"])
     dates = [
         "{:04}-{:02}-{:02}".format(date["year"], date.get("month") or 0, date.get("day") or 0)
         for part in anime if (date := part["startDate"])["year"] and part.get("status") != "NOT_YET_RELEASED"
@@ -225,21 +230,24 @@ def set_hidden(user_id, root_id, hide):
     db.session.commit()
 
 
-def hidden_genres(user_id):
-    return {genre for genre, in db.session.query(HiddenGenre.genre).filter_by(user_id=user_id)}
-
-
-def set_genre_hidden(user_id, genre, hide):
-    if hide:
-        db.session.execute(insert(HiddenGenre).values(user_id=user_id, genre=genre).on_conflict_do_nothing())
-    else:
-        HiddenGenre.query.filter_by(user_id=user_id, genre=genre).delete()
-    db.session.commit()
-
-
-def genres():
-    """Every genre a series has, A to Z."""
-    return sorted({genre for text, in db.session.query(Series.genres) for genre in text.split(", ") if genre})
+def library_genres(user_id):
+    """{series in this user's library: its genres}. As on Discover, or by the same rule if the series isn't there."""
+    entries = db.session.query(Entry).join(Collection).filter(
+        Collection.user_id == user_id, Collection.deleted_at.is_(None), Entry.deleted_at.is_(None)
+    )
+    found = {}
+    on_discover = entries.filter(Entry.source == "anilist").join(SeriesPart, SeriesPart.external_id == Entry.external_id).join(Series)
+    for id, text in on_discover.with_entities(Entry.collection_id, Series.genres).distinct():
+        found.setdefault(id, set()).update(genre for genre in text.split(", ") if genre)
+    others = {}
+    genres = entries.outerjoin(EntryGenre).filter(Entry.collection_id.notin_(found)).order_by(Entry.id)
+    for id, entry_id, genre in genres.with_entities(Entry.collection_id, Entry.id, EntryGenre.genre):
+        parts = others.setdefault(id, {})
+        parts.setdefault(entry_id, []).extend([genre] if genre else [])
+    for id, parts in others.items():
+        parts = list(parts.values())
+        found[id] = set(_common(parts, parts[0]))  # the first one added stands in for the main title
+    return found
 
 
 def _has(genre):
@@ -254,9 +262,7 @@ def _visible(genre, user_id):
     if genre:
         query = query.filter(_has(genre))
     if user_id:
-        query = query.filter(
-            Series.root_id.notin_(hidden_roots(user_id)), *(~_has(hidden) for hidden in hidden_genres(user_id))
-        )
+        query = query.filter(Series.root_id.notin_(hidden_roots(user_id)))
     return query
 
 

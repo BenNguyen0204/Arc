@@ -9,7 +9,7 @@ function withSearch(address) {
   const url = new URL(address);
   if (input.value) url.searchParams.set("q", input.value);
   else url.searchParams.delete("q");
-  return url.href;
+  return url.href.replaceAll("%2C", ","); // genre=action,drama
 }
 
 function filter() {
@@ -114,6 +114,11 @@ function showRemoved(changed, isGone) {
         const number = count.querySelector("small");
         number.textContent = Number(number.textContent) + (isGone ? -1 : 1);
       }
+    }
+    for (const chip of document.querySelectorAll("[data-genre]")) {
+      if (!row.dataset.genres.split(",").includes(chip.dataset.genre)) continue;
+      const number = chip.querySelector("span");
+      number.textContent = Number(number.textContent) + (isGone ? -1 : 1);
     }
   }
   filter();

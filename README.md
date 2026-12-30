@@ -40,4 +40,4 @@ venv\Scripts\python -m unittest discover -s tests -t .
 ## Use of AI
 
 - **Me:** the idea, requirements, features, design choices and trying out the app.
-- **Claude Code (AI):** the code, the tests and this README.
+- **Claude Code (AI):** the code, the tests.

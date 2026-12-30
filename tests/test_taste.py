@@ -1,4 +1,4 @@
-"""Hiding series and genres, and the sorts. Uses a temporary in-memory database and no AniList."""
+"""Hiding series, and the sorts. Uses a temporary in-memory database and no AniList."""
 import re
 import unittest
 from datetime import datetime, timezone
@@ -80,17 +80,6 @@ class TasteTest(unittest.TestCase):
         self.assertTrue(self.call("POST", "/hidden-series/1", app.test_client()).location.startswith("/login"))
         self.assertEqual(self.call("POST", "/hidden-series/99").status_code, 404)
         self.assertNotIn("Not interested", self.call("GET", "/", app.test_client()).text)
-
-    def test_hidden_genre(self):
-        self.assertEqual(self.call("POST", "/hidden-genres", data={"genre": "Drama"}).location, "/profile#genres")
-        for path in ("/", "/?genre=Drama"):
-            self.assertEqual(self.titles(path), ["Beta", "Delta"], path)
-            self.assertNotIn('value="Drama"', self.call("GET", path).text)
-        self.assertEqual(len(self.titles("/", self.bob)), 4)
-        self.assertRegex(self.call("GET", "/profile").text, 'value="Drama"[^>]*aria-pressed="true"')
-        self.assertEqual(self.call("POST", "/hidden-genres", data={"genre": "Nope"}).status_code, 404)
-        self.call("POST", "/hidden-genres", data={"genre": "Drama", "hide": "0"})
-        self.assertEqual(len(self.titles("/")), 4)
 
     def test_sorts(self):
         for sort, order in (("score", ["Alpha", "Beta", "Gamma", "Delta"]), ("popularity", ["Beta", "Delta", "Gamma", "Alpha"]),

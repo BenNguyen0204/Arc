@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from app import anilist
-from app.models import Collection, Entry, User, db
+from app.models import Collection, Entry, EntryGenre, Series, SeriesPart, User, db
 from app.routes import short_title
 from tests import app
 
@@ -105,6 +105,50 @@ class LibraryTest(unittest.TestCase):
         self.assertNotIn('class="filter', self.call(self.ana, "GET", "/library").text)
         for query in ("rating=11", "rating=0", "rating=x", "rating=", "type=nope", "type=movie"):
             self.assertEqual(self.call(self.ana, "GET", f"/library?{query}").status_code, 404, query)
+
+    def test_filter_by_genre(self):
+        def give(collection_id, *genres):
+            for entry in Entry.query.filter_by(collection_id=collection_id):
+                entry.genres = [EntryGenre(genre=genre) for genre in genres]
+
+        give(self.dune, "Action", "Sci-Fi")
+        give(self.apothecary, "Drama", "Mystery")
+        give(self.berserk, "Action", "Drama")
+        # On Discover, so it has the genres shown there, whatever its own entry says.
+        known = self.own("Known", ("anime", 10))
+        entry = Entry.query.filter_by(collection_id=known).one()
+        entry.external_id, entry.genres = "77", [EntryGenre(genre="Horror")]
+        db.session.add(Series(root_id=77, title="Known", first_id="77", score=8, parts=1, popularity=60000,
+                              genres="Action, Slice of Life", updated_at=datetime.now(timezone.utc)))
+        db.session.flush()
+        db.session.add(SeriesPart(external_id="77", root_id=77))
+        # One film out of 11 with Music doesn't make it a music series.
+        films = self.own("Films", *[("movie", 5)] * 11, category="western")
+        for n, entry in enumerate(Entry.query.filter_by(collection_id=films).order_by(Entry.id)):
+            entry.genres = [EntryGenre(genre="Comedy")] + [EntryGenre(genre="Music")] * (n == 5)
+        give(Collection.query.filter_by(name="Bob's series").one().id, "Romance")
+        db.session.commit()
+
+        def chips(query=""):
+            page = self.call(self.ana, "GET", f"/library{query}").text
+            return {name: int(count) for name, count in re.findall(r'data-genre="(.*?)".*?<span>(\d+)</span>', page)}
+
+        self.assertEqual(chips(), {"Action": 3, "Comedy": 1, "Drama": 2, "Mystery": 1, "Sci-Fi": 1, "Slice of Life": 1})
+        for genre, count in chips().items():
+            self.assertEqual(len(self.names(f"?genre={genre.lower()}")), count, genre)
+        self.assertEqual(self.names("?genre=action&sort=name"), ["berserk", "Dune", "Known"])
+        self.assertEqual(self.names("?genre=action,drama"), ["berserk"])
+        self.assertEqual(self.names("?genre=Drama,%20ACTION,"), ["berserk"])
+        self.assertEqual(self.names("?genre=action&rating=10"), ["Known"])
+        self.assertEqual(self.names("?genre=action&type=film"), ["Dune"])
+        self.assertEqual(self.names("?genre=action&tab=western"), ["Dune"])
+        self.assertEqual(chips("?genre=action"), {"Action": 3, "Drama": 1, "Sci-Fi": 1, "Slice of Life": 1})  # what is left
+        self.assertEqual(chips("?genre=horror"), {"Horror": 0})
+        self.assertIn("Nothing in your library matches", self.call(self.ana, "GET", "/library?genre=horror").text)
+        page = self.call(self.ana, "GET", "/library?genre=action&rating=10").text
+        self.assertIn("sort=name&amp;rating=10&amp;genre=action", page)  # sorting keeps both
+        self.assertRegex(page, r'aria-current="true">Action <span>1</span>')
+        self.assertRegex(self.call(self.ana, "GET", "/library").text, r'aria-current="true">All<')
 
     def test_deleted_entries_and_series_do_not_count(self):
         Entry.query.filter_by(collection_id=self.dune, type="book").one().deleted_at = db.func.now()

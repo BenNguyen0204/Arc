@@ -82,8 +82,6 @@ def discover():
     if sort not in series_lists.SORTS:
         abort(404)
     user_id = current_user.id if current_user.is_authenticated else None
-    if user_id:
-        genres, genre = without_hidden(genres, genre)
     hide = user_id is not None and "hide" in request.args
     was_loading = series_lists.is_loading(genre)  # before reading the rows, or the last ones could be missed
     rows, updated_at, ok = get_rows(genre, user_id, hide, sort)
@@ -95,12 +93,6 @@ def discover():
         empty=not_ready() or ("You have all of these already. Try another genre." if hide else None),
         **top_list(rows, updated_at, ok) | {"owned": series_lists.owned_series(user_id) if user_id else {}},
     )
-
-
-def without_hidden(genres, genre):
-    """The genres to show as buttons and the picked one, without those the user turned off."""
-    hidden = series_lists.hidden_genres(current_user.id)
-    return [g for g in genres if g not in hidden], None if genre in hidden else genre
 
 
 def not_ready():
@@ -115,16 +107,6 @@ def hide_series(root_id):
         abort(404)
     series_lists.set_hidden(current_user.id, root_id, request.form.get("hide") != "0")
     return "", 204
-
-
-@app.post("/hidden-genres")
-def hide_genre():
-    genre = request.form.get("genre")
-    hide = request.form.get("hide") != "0"
-    if hide and genre not in series_lists.genres():
-        abort(404)
-    series_lists.set_genre_hidden(current_user.id, genre, hide)
-    return redirect(url_for("profile") + "#genres")
 
 
 def top_list(rows, updated_at, ok):
@@ -330,7 +312,20 @@ def library():
         for entry in found.order_by(Entry.id):
             matches.setdefault(entry.collection_id, []).append(entry)
         rows = [row for row in rows if row.Collection.id in matches]
+    genres = series_lists.library_genres(current_user.id)
+    names = {genre.lower(): genre for found in genres.values() for genre in found}
+    # One that isn't in the library (any more) stays on, so it can be turned off.
+    asked = [text.strip().lower() for text in request.args.get("genre", "").split(",")]
+    picked = sorted({names.get(text, text.title()) for text in asked if text})
+    rows = [row for row in rows if genres.get(row.Collection.id, set()).issuperset(picked)]
     counts = {key: sum(key in ("all", row.Collection.category) for row in rows) for key in LIBRARY_TABS}
+    rows = [row for row in rows if tab in ("all", row.Collection.category)]
+    # How many series each chip leaves, so with other filters on too. What it changes the picked genres to is its address.
+    genre_counts = Counter(genre for row in rows for genre in genres.get(row.Collection.id, ()))
+    chips = [
+        (genre, genre_counts[genre], genre in picked, ",".join(sorted({*picked} ^ {genre})).lower() or None)
+        for genre in sorted({*genre_counts, *picked})
+    ]
     held = {tuple(pair) for pair in my_entries().with_entities(Entry.collection_id, Entry.type).distinct()}
     kinds = {
         row.Collection.id: ", ".join(label for type, label in TYPES.items() if (row.Collection.id, type) in held)
@@ -338,8 +333,8 @@ def library():
     }
     return fresh_page(
         "library.html", tabs=LIBRARY_TABS, tab=tab, counts=counts, sorts=LIBRARY_SORTS, sort=sort, sort_note=sort_note,
-        rows=[row for row in rows if tab in ("all", row.Collection.category)], kinds=kinds, matches=matches,
-        filters={"rating": rating, "type": type and type_address(type)} if rating or type else {},
+        rows=rows, kinds=kinds, matches=matches, chips=chips, genres=genres,
+        filters={"rating": rating, "type": type and type_address(type), "genre": ",".join(picked).lower() or None},
         filter_name=" · ".join(filter(None, (rating and f"Rated {rating}", type and TYPES[type]))),
         q=request.args.get("q", ""),
         new_ids={item.series.id for item in [post for post in my_news().posts if post.unread] + my_news().waiting},
@@ -814,7 +809,6 @@ def undo_add():
 def profile():
     return fresh_page(
         "profile.html", genre=favourite_genre(), labels=TYPES, type_address=type_address, bio_length=BIO_LENGTH,
-        genres=series_lists.genres(), hidden_genres=series_lists.hidden_genres(current_user.id),
         hidden_series=series_lists.hidden_series(current_user.id), **stats_for(current_user.id),
     )
 
