@@ -123,7 +123,8 @@ class SeriesTest(unittest.TestCase):
         }
 
         def root(id):
-            return anilist.title(titles[{201: 201, 202: 201, 203: 202}[int(id)]])
+            found = {201: 201, 202: 201, 203: 202}.get(int(id))
+            return found and anilist.title(titles[found])
 
         with patch.dict(MEDIA, titles, clear=True), patch("app.anilist.franchise_root", side_effect=root):
             self.assertEqual(self.refresh(), 1)
@@ -167,6 +168,36 @@ class SeriesTest(unittest.TestCase):
                 self.refresh()
             self.assertEqual({row.title: row.parts for row in Series.query},
                              {"Steins;Gate": 2, "Steins;Gate 0": 1, "Other show": 1})
+
+    def test_merged_by_hand(self):
+        # AniList only links the new Mononoke films as OTHER.
+        titles = {
+            2246: media(2246, "Mononoke", 84, ("OTHER", 151117), year=2007),
+            151117: media(151117, "Mononoke film", 80, ("OTHER", 2246), ("SEQUEL", 179852), format="MOVIE", year=2024),
+            179852: media(179852, "Mononoke film 2", 82, ("PREQUEL", 151117), format="MOVIE", year=2025),
+        }
+        with patch.dict(MEDIA, titles, clear=True):
+            self.assertEqual(self.refresh(), 1)
+            with app.app_context():
+                self.assertEqual(anilist.franchise_root(179852)["title"], "Mononoke")  # what adding to the library uses
+        self.assertEqual([(row.title, row.parts) for row in Series.query], [("Mononoke", 3)])
+
+    def test_kept_apart_by_hand(self):
+        # AniList calls Sunshine!! a sequel, but it is about another group. Nijigasaki is only an ALTERNATIVE.
+        titles = {
+            15051: media(15051, "Love Live!", 74, ("SEQUEL", 20766), ("ALTERNATIVE", 113970), year=2013),
+            20766: media(20766, "Love Live! film", 80, ("PREQUEL", 15051), ("SEQUEL", 21584), format="MOVIE", year=2015),
+            21584: media(21584, "Sunshine!!", 72, ("PREQUEL", 20766), ("SEQUEL", 98349), year=2016),
+            98349: media(98349, "Sunshine!! 2", 75, ("PREQUEL", 21584), year=2017),
+            113970: media(113970, "Nijigasaki", 76, ("ALTERNATIVE", 15051), year=2020),
+        }
+        with patch.dict(MEDIA, titles, clear=True):
+            self.assertEqual(self.refresh(), 3)
+            self.assertEqual({row.title: row.parts for row in Series.query}, {"Love Live!": 2, "Sunshine!!": 2, "Nijigasaki": 1})
+            self.own(15051)
+            for id in (98349, 113970):  # they don't join it in the library either
+                self.call("POST", "/collections", data={"external_id": id})
+        self.assertEqual({c.name for c in Collection.query}, {"Mine", "Sunshine!!", "Nijigasaki"})
 
     def test_checklist_of_a_film_still_offers_its_sequel(self):
         with patch.dict(MEDIA, self.gurren(), clear=True), app.app_context():

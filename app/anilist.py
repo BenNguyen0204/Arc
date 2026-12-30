@@ -47,6 +47,36 @@ SHOWS = {"TV", "ONA"}
 # shortcut: listed by hand, add any other anthology that shows up. Blue Literature Series retells famous books,
 # so the films AniList links to it are other people's versions of those books.
 ANTHOLOGIES = {7193}
+# Where AniList's links group titles wrongly. Same story (sequel, recap, retelling, remake): one series. Other main
+# characters or another story: separate, even in the same world. Each line is the AniList id of the first title of a
+# show or set of films: the id of the title it belongs to, or None for a series of its own. Its sequels come along.
+BELONGS_TO = {
+    # Merged
+    151117: 2246,  # Mononoke The Movie: same medicine seller as Mononoke
+    20713: 10588,  # Persona 4 the Golden: retells Persona 4 the Animation
+    79: 31788,  # SHUFFLE!: with its manga, where its recap Shuffle! Memories already is
+    98469: 237,  # Eureka Seven Hi-Evolution: retells Eureka Seven
+    101090: 9756,  # Madoka Magica Concept Movie: same characters as Madoka Magica
+    20628: 820,  # Legend of the Galactic Heroes: Die Neue These: remake
+    12029: 1650,  # Yamato 2199: remake of Yamato
+    114811: 552,  # Digimon Adventure (2020): retells the first one with the same children
+    # Kept apart
+    8888: None,  # Code Geass: Akito the Exiled: other main characters
+    20371: 61105,  # Sekai Ichi Hatsukoi, Yokozawa film: about another character, so with its own novel
+    18245: None,  # White Album 2: other characters and story
+    195539: None,  # Cyberpunk: Edgerunners 2: other main characters
+    5962: 40600,  # Beyblade: Metal Fusion: other characters, so with its own manga
+    21584: None,  # Love Live! Sunshine!!: another group
+    113970: None,  # Love Live! Nijigasaki: another group
+    114979: None,  # Love Live! Superstar!!: another group
+    194167: None,  # Love Live! Hasunosora: another group
+    20693: None,  # Idolmaster Cinderella Girls: another group
+    120755: None,  # Idolmaster Million Live!: another group
+    98310: None,  # Idolmaster SideM: another group
+    162889: None,  # Idolmaster Shiny Colors: another group
+    21056: None,  # Ghost in the Shell Arise: another story than Stand Alone Complex
+    17187: 21056,  # Ghost in the Shell Arise, the films: with the Arise show
+}
 UNRELATED = {"CHARACTER", "OTHER"}
 MAIN_FORMATS = {"TV", "MANGA", "NOVEL"}
 
@@ -131,6 +161,9 @@ def _above(media_found, seen):
     Not if it has a prequel or parent, and never between shows: that would make all of Fate one series.
     """
     above = _linked(media_found, seen, lambda type: type in UPWARD)
+    by_hand = {BELONGS_TO.get(media["id"]) for media in media_found} - {None} - seen
+    seen |= by_hand
+    above += by_hand
     shows = []
     for media in media_found:
         special = media["format"] in ("OVA", "SPECIAL") and media.get("episodes") == 1
@@ -183,7 +216,7 @@ def franchises(ids, also=()):
 
     Titles in `also` are only put in a group if one of `ids` made it.
     """
-    roots, step = {}, sorted({*ids, *also})
+    roots, step = {}, sorted({*ids, *also, *BELONGS_TO})
     seen, wanted = set(step), None
     # shortcut: at most 8 links away from the titles asked for, raise if a very long series misses parts
     for _ in range(8):
@@ -342,10 +375,20 @@ def _linked(media_found, seen, wanted):
     linked = []
     for media in media_found:
         for edge in media["relations"]["edges"]:
-            if wanted(edge["relationType"]) and edge["node"]["id"] not in seen:
+            if wanted(edge["relationType"]) and edge["node"]["id"] not in seen and not _kept_apart(media["id"], edge):
                 seen.add(edge["node"]["id"])
                 linked.append(edge["node"]["id"])
     return linked
+
+
+def _kept_apart(id, edge):
+    """True for a link that BELONGS_TO overrules, seen from either end."""
+    other, up = edge["node"]["id"], edge["relationType"] in UPWARD
+    either = edge["relationType"] == "ALTERNATIVE"  # the same from both ends
+    return (
+        (up or either) and id in BELONGS_TO and BELONGS_TO[id] != other
+        or not up and other in BELONGS_TO and BELONGS_TO[other] != id
+    )
 
 
 def _lookup(ids, fresh=False, finished_age=FINISHED_AGE):
