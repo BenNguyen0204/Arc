@@ -62,6 +62,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] Rating: ten dots, tap dot N to rate N out of 10, tap the same dot again to clear.
 - [ ] Status shown under the entry title.
 - [ ] Progress: “Watched up to episode X of Y” or “Read up to chapter X of Y out” (or volume), with minus and plus buttons and a number box, never below 0 or above the total. “ongoing” shows only when the total is unknown and AniList says RELEASING or NOT_YET_RELEASED. Films and one-episode specials have a Watched checkbox instead. A badge shows “N new chapters” when you are behind on something you are reading.
+- [ ] Reaching the last episode, chapter or volume switches the status to Completed. This doesn’t happen for a manga that is still running, or when the total is unknown.
 - [ ] Notes: a text box under every entry, saved as you type.
 - [ ] Button to add another season, volume or film to the series.
 - [ ] Remove button on each entry, and “Remove series” at the bottom. Removing the last entry asks whether to remove the series too or keep it empty.

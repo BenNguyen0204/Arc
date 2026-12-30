@@ -20,7 +20,10 @@ function changeControl(box, field, value) {
 function changeProgress(box, value) {
   changeControl(box, "progress", value);
   const status = control(box, "status");
-  if (Number(value) > 0 && status.value.startsWith("Plan to")) {
+  // The box has no real max while the total is unknown or a manga is still running, so those never complete here.
+  if (Number(value) > 0 && value === control(box, "progress").max) {
+    if (status.value !== "Completed") changeControl(box, "status", "Completed");
+  } else if (Number(value) > 0 && status.value.startsWith("Plan to")) {
     changeControl(box, "status", status.value === "Plan to watch" ? "Watching" : "Reading");
   }
 }
