@@ -2,17 +2,24 @@
 
 Built in the background by refresh() and saved, so the pages only read the database.
 """
+import threading
+import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from flask import g
+from flask import current_app, g
 
 from app import anilist
-from app.models import Collection, Entry, HiddenGenre, HiddenSeries, Series, SeriesPart, db, insert
+from app.models import Collection, Entry, GenreList, HiddenGenre, HiddenSeries, Series, SeriesPart, db, insert
 
 MAX_AGE = timedelta(days=1)
 SCORED_FORMATS = ("TV", "TV_SHORT", "ONA", "MOVIE")
 POPULARITY = 50000  # how many AniList users have the best known part in their list
+# Genres with fewer than SPARE such series, like Mecha, also get less known ones: the best PAGES x 50 titles above this.
+GENRE_POPULARITY = 5000
+SIZE = 50  # how many series a list shows, also in fill-list.js
+SPARE = 100  # more than SIZE, so there are others to show when you hide some
+PAGES = 3
 # One line per sort on Discover: address, label, the order.
 SORTS = {
     "score": ("Score", (Series.score.desc(), Series.popularity.desc())),
@@ -23,28 +30,117 @@ SORTS = {
 
 def refresh():
     """Groups all popular anime into series and saves them. Takes minutes. Returns how many series there are."""
-    g.anilist_patient = True
+    g.anilist_pace = 3  # 20 a minute, which leaves some of AniList's 30 for visitors
     try:
-        popular = anilist.popular_ids(POPULARITY)
-        # Library titles too, so each one is matched to its series however far from it AniList links it.
-        library = {int(id) for id, in db.session.query(Entry.external_id).filter_by(source="anilist").distinct()}
-        franchises = anilist.franchises(popular, library)
+        groups = _groups(anilist.popular_ids(POPULARITY))
+        anilist.save_lookups()  # the server may fall asleep halfway
+        counts = Counter(genre for row, _ in groups for genre in row["genres"].split(", "))
+        ids, lists = set(), []
+        for genre in anilist.anime_genres():
+            if counts[genre] < SPARE:
+                page = 1
+                while page and page <= PAGES:
+                    found, page = anilist.genre_ids(genre, GENRE_POPULARITY, page)
+                    ids.update(found)
+                lists.append({"genre": genre, "next_page": page, "updated_at": datetime.now(timezone.utc)})
+        have = {id for _, parts in groups for id in parts}
+        groups += [group for group in _groups(ids - have) if not group[1] & have]
     finally:
         anilist.save_lookups()  # after an error too, so the next try has less to fetch
-        g.anilist_patient = False
+        g.anilist_pace = None
     now = datetime.now(timezone.utc)
-    # With the title anilist.py grouped them by, often a manga, so someone who only has that one owns the series too.
-    groups = [(row, {root["id"], *(part["id"] for part in parts)}) for root, parts in franchises if (row := _series(parts, now))]
     # All in one go, so a page never sees half a list.
-    db.session.execute(db.delete(SeriesPart))
-    db.session.execute(db.delete(Series))
+    with _saving:
+        for table in (SeriesPart, Series, GenreList):
+            db.session.execute(db.delete(table))
+        if lists:
+            db.session.execute(db.insert(GenreList), lists)
+        _save(groups, now)
+    return len(groups)
+
+
+def _groups(ids):
+    """These titles as [(series row, the ids of all its parts)]."""
+    # Library titles too, so each one is matched to its series however far from it AniList links it.
+    library = {int(id) for id, in db.session.query(Entry.external_id).filter_by(source="anilist").distinct()}
+    # With the title anilist.py grouped them by, often a manga, so someone who only has that one owns the series too.
+    return [
+        (row, {root["id"], *(part["id"] for part in parts)})
+        for root, parts in anilist.franchises(ids, library) if (row := _series(parts))
+    ]
+
+
+def _save(groups, updated_at):
     if groups:
-        db.session.execute(db.insert(Series), [row for row, _ in groups])
+        db.session.execute(db.insert(Series), [{**row, "updated_at": updated_at} for row, _ in groups])
         db.session.execute(db.insert(SeriesPart), [
             {"external_id": str(id), "root_id": row["root_id"]} for row, ids in groups for id in ids
         ])
     db.session.commit()
-    return len(groups)
+
+
+# Filling up a short genre while someone looks at it
+
+# shortcut: known per process, like the hourly jobs in news.py. Move to the database if there are ever several processes.
+_starting = threading.Lock()
+_saving = threading.Lock()  # so a refresh and load_more don't add the same series
+_loading = set()  # genres
+_failed = {}  # {genre: when to try again, on time.monotonic's clock}
+
+
+def is_loading(genre):
+    return genre in _loading
+
+
+def load_more(genre, shown):
+    """Starts looking for more series if this genre shows fewer than 50. Returns "loading", "failed" or None."""
+    if not genre or shown >= SIZE:
+        return None
+    saved = db.session.get(GenreList, genre)
+    if saved and saved.next_page is None:
+        return None  # AniList has no more
+    with _starting:
+        if genre in _loading:
+            return "loading"
+        if time.monotonic() < _failed.get(genre, 0):
+            return "failed"
+        _loading.add(genre)
+    run_in_background(_load_page, current_app._get_current_object(), genre)
+    return "loading"
+
+
+def run_in_background(job, *args):
+    threading.Thread(target=job, args=args, daemon=True).start()
+
+
+def _load_page(app, genre):
+    """Adds the series of the next page of AniList's list for this genre."""
+    try:
+        with app.app_context():
+            g.anilist_pace = 1  # someone is waiting
+            try:
+                saved = db.session.get(GenreList, genre)
+                ids, next_page = anilist.genre_ids(genre, GENRE_POPULARITY, saved.next_page if saved else 1)
+                groups = _groups(set(ids) - _saved_parts(ids))
+                with _saving:
+                    have = _saved_parts([id for _, parts in groups for id in parts])
+                    now = datetime.now(timezone.utc)
+                    db.session.merge(GenreList(genre=genre, next_page=next_page, updated_at=now))
+                    # With the time of the last refresh, or an old one if there was none, so the next one isn't put off.
+                    _save([group for group in groups if not group[1] & have], updated_at() or now - MAX_AGE)
+            finally:
+                db.session.rollback()
+                anilist.save_lookups()
+    except Exception as error:  # nobody else would see it, and the page has to stop waiting
+        app.logger.warning("Couldn't load more %s series: %r", genre, error)
+        _failed[genre] = time.monotonic() + 60
+    finally:
+        _loading.discard(genre)
+
+
+def _saved_parts(ids):
+    rows = db.session.query(SeriesPart.external_id).filter(SeriesPart.external_id.in_([str(id) for id in ids]))
+    return {int(id) for id, in rows}
 
 
 def refresh_if_old():
@@ -56,7 +152,7 @@ def refresh_if_old():
     return True
 
 
-def _series(parts, now):
+def _series(parts):
     """The row to save, or None if no part counts towards the score."""
     anime = [part for part in parts if part["type"] == "ANIME" and part["format"] in SCORED_FORMATS]
     # Small web extras and trailers would weigh as much as a whole season, so short formats must be well known to count.
@@ -81,7 +177,7 @@ def _series(parts, now):
         "score": sum(scores) / len(scores) / 10, "parts": len(scores),
         "popularity": max(part.get("popularity") or 0 for part in anime),
         "genres": ", ".join(genres),
-        "started": max(dates, default=None), "updated_at": now,
+        "started": max(dates, default=None),
     }
 
 
@@ -153,7 +249,8 @@ def _has(genre):
 
 def _visible(genre, user_id):
     """A query for the series in a genre (None is all), without what this user has hidden. Visitors hide nothing."""
-    query = Series.query.filter(Series.popularity > POPULARITY)
+    filled_up = genre and db.session.get(GenreList, genre)
+    query = Series.query.filter(Series.popularity > (GENRE_POPULARITY if filled_up else POPULARITY))
     if genre:
         query = query.filter(_has(genre))
     if user_id:
@@ -168,4 +265,4 @@ def top_anime(genre=None, user_id=None, hide_owned=False, sort="score"):
     query = _visible(genre, user_id)
     if hide_owned:
         query = query.filter(Series.root_id.notin_(owned_roots(user_id)))
-    return query.order_by(*SORTS[sort][1]).limit(50).all(), updated_at(), True
+    return query.order_by(*SORTS[sort][1]).limit(SIZE).all(), updated_at(), True

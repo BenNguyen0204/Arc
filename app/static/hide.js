@@ -1,13 +1,6 @@
 // Taking series out of the Discover list without reloading: after "Not interested", and after adding one while
 // "Hide my series" is on (add.js). The next best series comes in at the bottom, and Undo turns it all back.
-const list = document.querySelector(".titles");
-const allRows = () => [...list.querySelectorAll("[data-row]")];
-const shownRows = () => allRows().filter((row) => !row.gone);
-const size = allRows().length; // how long the list should stay
-
-function showRanks() {
-  shownRows().forEach((row, index) => { row.querySelector(".rank").textContent = index + 1; });
-}
+// The list itself is in fill-list.js.
 
 // focus says which button of the next row gets the focus, because the one that had it goes away.
 function takeOut(row, focus) {
@@ -33,23 +26,6 @@ function putBack(row, focus) {
   if (shown.length > size) shown.at(-1).remove(); // the one that came in for it
   showRanks();
   row.querySelector(focus)?.focus({ preventScroll: true });
-}
-
-// Asks for this same list again, now without the series that left, and adds what is missing at the bottom.
-async function fillList() {
-  try {
-    const response = await fetch(location.href);
-    if (!response.ok || response.redirected) return;
-    const page = new DOMParser().parseFromString(await response.text(), "text/html");
-    const here = new Set(allRows().map((row) => row.dataset.row));
-    for (const row of page.querySelectorAll(".titles [data-row]")) {
-      if (shownRows().length >= size) break; // also when Undo was faster
-      if (!here.has(row.dataset.row)) list.append(row);
-    }
-    showRanks();
-  } catch {
-    // no connection: the list is just one shorter
-  }
 }
 
 async function setHidden(button, hide) {

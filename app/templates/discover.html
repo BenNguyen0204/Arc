@@ -25,7 +25,11 @@
 </div>
 {% set ranked = true %}
 {% include "_top_list.html" %}
+<p class="more" role="status">
+  {%- if more == "loading" %}Loading more…{% elif more %}Showing {{ rows|length }} series. More will load later.{% endif -%}
+</p>
 {% include "_add_box.html" %}
+<script src="{{ url_for('static', filename='fill-list.js') }}"></script>
 {% if current_user.is_authenticated %}<script src="{{ url_for('static', filename='hide.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='keep-place.js') }}"></script>
 {% endblock %}

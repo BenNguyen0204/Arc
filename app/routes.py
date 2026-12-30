@@ -85,11 +85,13 @@ def discover():
     if user_id:
         genres, genre = without_hidden(genres, genre)
     hide = user_id is not None and "hide" in request.args
+    was_loading = series_lists.is_loading(genre)  # before reading the rows, or the last ones could be missed
     rows, updated_at, ok = get_rows(genre, user_id, hide, sort)
+    more = "loading" if was_loading else series_lists.load_more(genre, len(rows))
     # Fresh, so a series you just added is marked or gone.
     return fresh_page(
         "discover.html", tabs=DISCOVER_TABS, tab=tab, genres=genres, genre=genre, hide=hide,
-        sorts=series_lists.SORTS, sort=sort, back=request.query_string.decode("latin-1"),
+        sorts=series_lists.SORTS, sort=sort, back=request.query_string.decode("latin-1"), more=more,
         empty=not_ready() or ("You have all of these already. Try another genre." if hide else None),
         **top_list(rows, updated_at, ok) | {"owned": series_lists.owned_series(user_id) if user_id else {}},
     )

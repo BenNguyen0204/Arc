@@ -12,7 +12,7 @@ from unittest.mock import patch
 from werkzeug.serving import WSGIRequestHandler, make_server
 
 from app import anilist, series
-from app.models import Collection, Entry, db
+from app.models import Collection, Entry, GenreList, Series, SeriesPart, db
 from tests import app
 from tests.test_series import media
 
@@ -40,8 +40,9 @@ class Quiet(WSGIRequestHandler):
         pass
 
 
-def fake_fetch(query, ids=None, popularity=None, page=1):
-    found = [MEDIA[id] for id in ids if id in MEDIA] if ids is not None else list(MEDIA.values())
+def fake_fetch(query, ids=None, popularity=None, page=1, genres=None):
+    found = [MEDIA[id] for id in ids if id in MEDIA] if ids is not None else [
+        m for m in MEDIA.values() if m["popularity"] > popularity and (not genres or genres[0] in m["genres"])]
     return found[(page - 1) * 50:page * 50]
 
 
@@ -195,6 +196,47 @@ class BrowserTest(unittest.TestCase):
           await inOrder(27);
         """)
         self.assertEqual([title for title, *_ in self.mine()], ["Series 52"])
+
+    def test_a_short_genre_fills_up_without_a_reload(self):
+        # Only the first 9 even ones are saved. The job runs when the test says so, and its first try fails.
+        with app.app_context():
+            for table in (SeriesPart, Series):
+                db.session.execute(db.delete(table).where(table.root_id > 18))
+            db.session.execute(db.delete(GenreList))
+            db.session.commit()
+        self.fetch.side_effect = [anilist.AniListError]
+        jobs = []
+        self.enterContext(patch("app.series.run_in_background", side_effect=lambda job, *args: jobs.append((job, args))))
+        self.enterContext(patch("app.anilist.time.sleep"))
+        self.enterContext(patch.dict("app.series._failed", clear=True))
+        self.addCleanup(series._loading.clear)
+        self.run_code(HELPERS + """
+          await page.goto(ADDRESS + "/?genre=Drama");
+          same(await page.locator(".cards li").count(), 9, "saved ones show right away");
+          same(await page.locator(".more").innerText(), "Loading more…", "the line below");
+        """)
+        job, args = jobs.pop()
+        with self.assertLogs(app.logger, "WARNING"):
+            job(*args)
+        self.run_code(HELPERS + """
+          await page.getByText("Showing 9 series. More will load later.").waitFor();
+        """)
+        self.fetch.side_effect = fake_fetch
+        series._failed.clear()
+        self.run_code(HELPERS + """
+          await page.goto(ADDRESS + "/?genre=Drama&hide=1");
+          await page.evaluate(() => { window.neverReloaded = true; });
+          same(await page.locator(".more").innerText(), "Loading more…", "the line below");
+        """)
+        job, args = jobs.pop()
+        job(*args)
+        self.run_code(HELPERS + """
+          await row(60).waitFor();
+          same(await page.locator(".cards li").count(), 30, "all of them");
+          same((await page.locator(".cards .rank").allInnerTexts()).join(), Array.from({ length: 30 }, (_, i) => i + 1).join(), "ranks");
+          check(await page.locator(".more").isHidden(), "the line is gone");
+          check(await page.evaluate(() => window.neverReloaded), "no reload");
+        """)
 
     def test_a_failed_save_keeps_the_box_open(self):
         self.run_code(HELPERS + """

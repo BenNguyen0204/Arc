@@ -31,10 +31,11 @@ MEDIA = {m["id"]: m for m in (
 )}
 
 
-def fake_fetch(query, ids=None, popularity=None, page=1):
+def fake_fetch(query, ids=None, popularity=None, page=1, genres=None):
     if ids is not None:
         return [MEDIA[id] for id in ids if id in MEDIA]
-    found = [m for m in MEDIA.values() if m["type"] == "ANIME" and m["popularity"] > popularity]
+    found = [m for m in MEDIA.values() if m["type"] == "ANIME" and m["popularity"] > popularity
+             and (not genres or genres[0] in m["genres"])]
     return found[(page - 1) * 50:page * 50]
 
 
@@ -70,7 +71,9 @@ class SeriesTest(unittest.TestCase):
         return collection
 
     def test_seasons_become_one_series(self):
-        self.assertEqual(self.refresh(), 2)
+        self.assertEqual(self.refresh(), 3)  # with Less known, which only shows under its genre
+        self.assertNotIn("Less known", self.call("GET", "/").text)
+        self.assertIn("Less known", self.call("GET", "/?genre=Action").text)
         row = db.session.get(Series, 2)  # the show, not the manga it comes from
         self.assertEqual((row.title, row.cover_url, row.first_id), ("Gintama TV", "https://img/2.jpg", "2"))
         self.assertEqual({p.external_id for p in SeriesPart.query.filter_by(root_id=2)}, {"1", "2", "3", "4", "5"})
@@ -253,6 +256,6 @@ class SeriesTest(unittest.TestCase):
     def test_background_requests_wait_and_try_again(self):
         with patch("app.anilist._ask", side_effect=[anilist.AniListError, "data"]) as ask, \
                 patch("app.anilist.time.sleep") as sleep, app.app_context():
-            anilist.g.anilist_patient = True
+            anilist.g.anilist_pace = 3
             self.assertEqual(anilist._request("query"), "data")
         self.assertEqual((ask.call_count, [call.args[0] for call in sleep.call_args_list]), (2, [3, 65]))

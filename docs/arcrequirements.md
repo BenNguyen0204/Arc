@@ -95,7 +95,9 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] When a series leaves the list (“Not interested”, or added while “Hide my series” is on), its row closes without a reload, the next best series comes in at the bottom and the ranks are counted again. Undo puts it back in its old place.
 - [ ] “Not interested” hides a series, with Undo for 5 seconds. Profile lists hidden series, each with Unhide.
 - [ ] “Genres I don’t want to see” on Profile hides every series with that genre, and its button on Discover.
-- [ ] The app builds the list in the background, once a day. The page only reads the database.
+- [ ] The app builds the list in the background, once a day, and on the first visit after the server slept. The page only reads the database.
+- [ ] Every genre shows 50 series. “All” has series with more than 50,000 AniList users. Genres with fewer than 100 of those, such as Mecha, also get titles with more than 5,000 users.
+- [ ] If a genre still shows fewer than 50, the page shows those right away with “Loading more…” and adds the rest without a reload. If AniList fails, it says “Showing 18 series. More will load later.”
 
 ## Releases feed
 
@@ -167,6 +169,7 @@ A user has many collections (series); a collection has many entries; feed posts 
 | entry\_genres | entry\_id, genre (one row per genre, from AniList) |
 | feed\_posts | id, source, external\_id (the title in the library), kind (new season / next episode / new chapters / new volumes), number (episode, chapter or volume; for a new season its AniList id). A ticked title on All releases gets a row too, of kind “list airing” or “list soon”, title, body, release\_at, when (out / upcoming), created\_at. Unique on source, external\_id, kind and number. Shared by all users |
 | series | root\_id (AniList id of its first show, or first film), title, cover\_url, first\_id (the same, for “Add to library”), score, parts (how many count), popularity, genres, started, updated\_at. Shared by all users |
+| genre\_lists | genre, next\_page (of AniList’s list, empty if there are no more), updated\_at: genres that got less known series. Shared by all users |
 | hidden\_series | user\_id, root\_anilist\_id, hidden\_at |
 | hidden\_genres | user\_id, genre |
 | series\_parts | external\_id, root\_id: which series each AniList title belongs to |

@@ -145,6 +145,14 @@ class SeriesPart(db.Model):
     root_id = db.Column(db.ForeignKey("series.root_id"), nullable=False, index=True)
 
 
+class GenreList(db.Model):
+    """How far a genre with few well known series was filled up with less known ones. Shared by everyone. See series.py."""
+    __tablename__ = "genre_lists"
+    genre = db.Column(db.Text, primary_key=True)
+    next_page = db.Column(db.Integer)  # of AniList's list. Empty if there are no more
+    updated_at = timestamp(nullable=False)
+
+
 class HiddenSeries(db.Model):
     """A series someone is not interested in."""
     __tablename__ = "hidden_series"

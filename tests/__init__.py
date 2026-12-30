@@ -9,7 +9,10 @@ os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["SECRET_KEY"] = "test"
 os.environ["NEWS_JOB"] = "off"
 
-from app import app  # noqa: E402
+from app import app, series  # noqa: E402
+
+# No threads: they would share the single database connection. test_fill.py runs the job itself.
+series.run_in_background = lambda job, *args: None
 
 # If something imported the app before this file, it has already read the real .env.
 if app.config["SQLALCHEMY_DATABASE_URI"] != "sqlite://":

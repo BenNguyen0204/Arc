@@ -280,6 +280,8 @@ h1:has(+ .tabs) { padding-bottom: 4px; border-bottom: 0; }
 .tabs a[aria-current], .tabs [aria-selected="true"] { color: var(--ink); font-weight: 700; }
 .tabs a[aria-current] span, .tabs [aria-selected="true"] span { border-color: var(--violet); }
 .updated { margin: 0; padding: 12px 20px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.more { margin: 0; padding: 12px 20px; color: var(--muted); font-size: 14px; }
+.more:empty { display: none; }
 
 /* Filter chips */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--line); }

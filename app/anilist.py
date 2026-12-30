@@ -6,6 +6,7 @@ import json
 import time
 from datetime import datetime, timedelta, timezone
 from http.client import HTTPException
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from flask import g
@@ -26,6 +27,7 @@ WITH_LINKS = """%s relations { edges { relationType(version: 2) node { %s
 RELATED = """query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, isAdult: false) { %s } } }""" % WITH_LINKS
 POPULAR = """query ($popularity: Int, $page: Int) { Page(page: $page, perPage: 50) {
   media(type: ANIME, sort: SCORE_DESC, popularity_greater: $popularity, isAdult: false) { %s } } }""" % WITH_LINKS
+IN_GENRE = POPULAR.replace("($", "($genres: [String], $").replace("(type", "(genre_in: $genres, type")
 PAGE_SIZE = 50  # the most AniList allows
 RELEASES = """query ($status: MediaStatus, $season: MediaSeason, $year: Int) { Page(perPage: 50) {
   media(type: ANIME, status: $status, season: $season, seasonYear: $year, sort: POPULARITY_DESC, isAdult: false) {
@@ -50,7 +52,7 @@ MAIN_FORMATS = {"TV", "MANGA", "NOVEL"}
 
 
 class AniListError(Exception):
-    pass
+    retry_after = None  # seconds, if AniList said how long to wait
 
 
 def search(text):
@@ -159,6 +161,13 @@ def popular_ids(popularity):
     if not ids:
         raise AniListError("empty list")
     return ids
+
+
+def genre_ids(genre, popularity, page):
+    """One page of a genre's best anime that more than this many users have. Returns (ids, next page or None)."""
+    fetched = _fetch(IN_GENRE, genres=[genre], popularity=popularity, page=page)
+    _remember(fetched)
+    return [media["id"] for media in fetched if _is_entry(media)], page + 1 if len(fetched) == PAGE_SIZE else None
 
 
 def franchises(ids, also=()):
@@ -443,17 +452,16 @@ def _fetch(query, **variables):
 
 
 def _request(query, **variables):
-    if not g.get("anilist_patient"):
+    pace = g.get("anilist_pace")  # seconds between requests, set by the background jobs in series.py
+    if not pace:
         return _ask(query, **variables)
-    # In the background: 20 a minute, which leaves some of AniList's 30 for visitors. After an error, wait out its limit.
-    for wait in (3, 65, 65):
-        db.session.commit()  # so no database transaction stays open while waiting
-        time.sleep(wait)
-        try:
-            return _ask(query, **variables)
-        except AniListError as error:
-            failure = error
-    raise failure
+    db.session.commit()  # so no database transaction stays open while waiting
+    time.sleep(pace)
+    try:
+        return _ask(query, **variables)
+    except AniListError as error:
+        time.sleep(error.retry_after or 65)  # wait out its limit, then try once more
+        return _ask(query, **variables)
 
 
 def _ask(query, **variables):
@@ -466,7 +474,10 @@ def _ask(query, **variables):
         with urlopen(request, timeout=10) as response:
             return json.load(response)["data"]
     except (OSError, HTTPException, ValueError, KeyError, TypeError) as error:
-        raise AniListError from error
+        failure = AniListError()
+        if isinstance(error, HTTPError) and error.code == 429 and (error.headers.get("Retry-After") or "").isdigit():
+            failure.retry_after = min(int(error.headers["Retry-After"]) + 1, 120)
+        raise failure from error
 
 
 def _cached(key, load):

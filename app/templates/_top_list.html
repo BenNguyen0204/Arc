@@ -8,7 +8,7 @@
 <p class="error" role="alert">
   {% if rows %}Couldn’t refresh the list, so this is the last saved copy.{% else %}Couldn’t load the list right now. Try again in a minute.{% endif %}
 </p>
-{% elif not rows %}
+{% elif not rows and not more %}
 <p class="empty">{{ empty or "No titles here yet." }}</p>
 {% endif %}
 <ol class="titles{% if not show %} cards{% endif %}"{% if hide %} data-hide-owned{% endif %}>
