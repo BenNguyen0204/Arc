@@ -41,6 +41,10 @@ FORMATS = {"TV_SHORT": "TV short", "MOVIE": "Movie", "SPECIAL": "Special",
 SAME_SERIES = {"PREQUEL", "SEQUEL", "SOURCE", "ADAPTATION"}
 # Links towards the main story. AniList uses PARENT on a side story, spin-off or recap to point at the main one.
 UPWARD = {"PREQUEL", "PARENT", "SOURCE"}
+SHOWS = {"TV", "ONA"}
+# shortcut: listed by hand, add any other anthology that shows up. Blue Literature Series retells famous books,
+# so the films AniList links to it are other people's versions of those books.
+ANTHOLOGIES = {7193}
 UNRELATED = {"CHARACTER", "OTHER"}
 MAIN_FORMATS = {"TV", "MANGA", "NOVEL"}
 
@@ -114,7 +118,22 @@ def _upward(external_id):
             return
         media_found = list(_lookup(step[:PAGE_SIZE]).values())
         yield media_found
-        step = _linked(media_found, seen, lambda type: type in UPWARD)
+        step = _above(media_found, seen)
+
+
+def _above(media_found, seen):
+    """Ids one hop towards the main story that aren't in `seen` yet. Adds them to `seen`.
+
+    A film that retells a show often only has an ALTERNATIVE link to it, so that one is followed from a film to a show.
+    Not if the film has a prequel or parent, and never between shows: that would make all of Fate one series.
+    """
+    above = _linked(media_found, seen, lambda type: type in UPWARD)
+    films = [media for media in media_found if media["format"] == "MOVIE"
+             and not any(edge["relationType"] in ("PREQUEL", "PARENT") for edge in media["relations"]["edges"])]
+    versions = _lookup(_linked(films, set(seen), lambda type: type == "ALTERNATIVE"))
+    shows = [id for id, media in versions.items() if media["format"] in SHOWS and id not in ANTHOLOGIES]
+    seen.update(shows)
+    return above + shows
 
 
 def franchise_root(external_id):
@@ -154,7 +173,7 @@ def franchises(ids, also=()):
         # Everything above these titles, 50 per request. After this franchise_root only reads from memory.
         above, up = set(step), step
         for _ in range(7):
-            up = _linked(_lookup(up).values(), above, lambda type: type in UPWARD)
+            up = _above(_lookup(up).values(), above)
         for id in step:
             root = franchise_root(id)
             roots[id] = root and int(root["external_id"])
@@ -205,8 +224,10 @@ def checklist(external_ids):
 def _find_checklist(external_ids):
     try:
         found = {title["external_id"]: title for title in titles(external_ids)}
-        for root_id in {franchise_root(id)["external_id"] for id in found}:
-            found.update({title["external_id"]: title for title in _find_series(int(root_id))})
+        # From the titles themselves too: the second film of a pair isn't linked to the show the first one leads to.
+        starts = {int(id) for id in found} | {int(franchise_root(id)["external_id"]) for id in found}
+        for start_id in starts:
+            found.update({title["external_id"]: title for title in _find_series(start_id)})
     finally:
         save_lookups()
     return sorted(found.values(), key=lambda t: t["year"] or 9999)

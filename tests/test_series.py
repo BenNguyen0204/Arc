@@ -126,6 +126,46 @@ class SeriesTest(unittest.TestCase):
             self.assertEqual(self.refresh(), 1)
         self.assertEqual([(row.title, row.score, row.parts) for row in Series.query], [("Show", 7, 3)])
 
+    def gurren(self):
+        # The real links on AniList: only ALTERNATIVE joins the films to the show.
+        return {
+            2001: media(2001, "Gurren Lagann", 85, ("ALTERNATIVE", 4107), ("ALTERNATIVE", 4565), year=2007),
+            4107: media(4107, "Childhood's End", 80, ("SEQUEL", 4565), ("ALTERNATIVE", 2001), format="MOVIE", year=2008),
+            4565: media(4565, "Lagann-hen", 84, ("PREQUEL", 4107), ("ALTERNATIVE", 2001), format="MOVIE", year=2009),
+        }
+
+    def test_films_that_retell_a_show_join_it(self):
+        with patch.dict(MEDIA, self.gurren(), clear=True):
+            self.assertEqual(self.refresh(), 1)
+        self.assertEqual([(row.title, row.score, row.parts) for row in Series.query], [("Gurren Lagann", 8.3, 3)])
+        self.own(2001)
+        page = self.call("GET", "/").text
+        self.assertEqual(page.count("In library"), 1)
+        self.assertNotIn("Childhood", page)
+
+    def test_checklist_of_a_film_still_offers_its_sequel(self):
+        with patch.dict(MEDIA, self.gurren(), clear=True), app.app_context():
+            self.assertEqual({t["external_id"] for t in anilist.checklist(["4107"])}, {"2001", "4107", "4565"})
+
+    def test_separate_shows_stay_separate(self):
+        # Like Fate: shows that are versions of each other, and a film with a prequel that links to all of them.
+        titles = {
+            301: media(301, "Fate/Zero", 83, ("SEQUEL", 304), ("CHARACTER", 303), year=2011),
+            302: media(302, "Fate/EXTRA", 62, ("ALTERNATIVE", 304), ("ALTERNATIVE", 303), year=2018),
+            303: media(303, "Fate/Grand Order", 78, ("ALTERNATIVE", 302), ("ALTERNATIVE", 304), ("CHARACTER", 301), year=2019),
+            304: media(304, "Heaven's Feel", 80, ("PREQUEL", 301), ("ALTERNATIVE", 302), ("ALTERNATIVE", 303),
+                       format="MOVIE", year=2017),
+            305: media(305, "Crossover film", 70, ("CHARACTER", 301), ("OTHER", 302), format="MOVIE", year=2020),
+            7193: media(7193, "Blue Literature Series", 77, ("ALTERNATIVE", 306), year=2009),
+            306: media(306, "HUMAN LOST", 58, ("ALTERNATIVE", 7193), format="MOVIE", year=2019),
+        }
+        with patch.dict(MEDIA, titles, clear=True):
+            self.refresh()
+        self.assertEqual({row.title: row.parts for row in Series.query}, {
+            "Fate/Zero": 2, "Fate/EXTRA": 1, "Fate/Grand Order": 1, "Crossover film": 1,
+            "Blue Literature Series": 1, "HUMAN LOST": 1,
+        })
+
     def test_genre_matches_if_any_part_has_it(self):
         self.refresh()
         page = self.call("GET", "/?genre=Drama").text

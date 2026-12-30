@@ -37,6 +37,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 ## Grouping into series
 
 - [ ] A series is named after its main title, with that title’s cover. To find it, follow AniList’s PREQUEL, PARENT and SOURCE links upward (at most 6 hops) and take the earliest TV series, manga or light novel. ONE PIECE FAN LETTER goes into One Piece.
+- [ ] A film with no PREQUEL or PARENT link also follows ALTERNATIVE to a TV or web series, so the Gurren Lagann films go into Gurren Lagann. Two shows are never joined by ALTERNATIVE, and CHARACTER and OTHER never join anything.
 - [ ] Adding a title related to a series you already have puts it in that series instead of making a new one. This is checked first, so the root is only looked up when nothing matches.
 - [ ] The Add and Save buttons show “Adding…” or “Saving…” and are disabled while the request runs.
 - [ ] Wrong guesses can be fixed by hand on the series page: rename, change poster, move an entry to another series.
