@@ -518,6 +518,14 @@ p.toast { margin: 0; padding: 14px 20px; }
 @media (max-width: 796px) {
   .glance { padding: 14px 16px; }
 }
+/* The side columns stay in view while the page scrolls. A full screen tall, so the search suggestions fit inside. */
+@media (min-width: 797px) {
+  .menu { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+}
+@media (min-width: 1154px) {
+  .glance { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+}
+
 /* Large screens: the middle column takes all the room between the sides, with bigger rows */
 @media (min-width: 1280px) {
   .layout { max-width: 1600px; }
