@@ -51,7 +51,8 @@ main {
 .glance { flex: 0 1 340px; padding: 14px 20px; }
 
 /* Left menu */
-.menu-toggle { display: none; flex-shrink: 0; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ink); }
+.topbar, .menu-overlay { display: none; }
+.menu-toggle { display: grid; flex-shrink: 0; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ink); }
 .menu-toggle:hover { background: var(--field); }
 .logo {
   display: flex;
@@ -472,12 +473,18 @@ p.toast { margin: 0; padding: 14px 20px; }
   .ranked .action { padding-left: 102px; }
 }
 
-/* Phone: columns stack, and the menu opens from the button next to search */
+/* Phone: columns stack, and the menu slides in from the button in the top bar */
 @media (max-width: 796px) {
   .menu, main, .glance { flex: 1 1 100%; max-width: none; }
   main { min-height: 0; border-width: 1px 0; }
-  .menu:not(.open) { display: none; }
-  .menu-toggle { display: grid; }
+  .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 8px; border-bottom: 1px solid var(--line); background: var(--surface); }
+  .topbar .logo { padding: 0; font-size: 26px; }
+  .menu-toggle[aria-expanded="false"] .cross, .menu-toggle[aria-expanded="true"] .bars { display: none; }
+  .menu { position: fixed; z-index: 20; top: 56px; bottom: 0; left: 0; width: min(300px, 85vw); overflow-y: auto; background: var(--surface); visibility: hidden; transform: translateX(-100%); transition: transform 0.2s, visibility 0.2s; }
+  .menu.open { visibility: visible; transform: none; transition: transform 0.2s; }
+  .menu .logo { display: none; }
+  body:has(.menu.open) { overflow: hidden; }
+  body:has(.menu.open) .menu-overlay { position: fixed; z-index: 15; inset: 0; display: block; background: rgb(22 20 31 / 0.5); }
 }
 
 /* Right panel no longer fits beside the page (1136px + scrollbar): only search stays, on top.
@@ -491,6 +498,8 @@ p.toast { margin: 0; padding: 14px 20px; }
   .glance { padding-right: 28px; }
 }
 @media (max-width: 796px) {
-  .glance { display: flex; align-items: center; gap: 8px; padding: 14px 16px 14px 8px; }
-  .glance .search { flex: 1; min-width: 0; }
+  .glance { padding: 14px 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu, .menu.open { transition: none; }
 }

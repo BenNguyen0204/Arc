@@ -115,7 +115,7 @@ For you:
 
 The approved mockup is the Arc artboard on the [Anime tracker UI canvas](https://claude.ai/artifact/KyUnufemsfN92mXZcDdUnt).
 
-- **Layout:** three columns like a social feed. Left: menu (Releases, Library, Profile), an “Add to library” button, your name. Middle: the page content. Right: global search, Waiting for you, Coming up. On a phone the columns stack, and the menu is hidden until you tap the three-line button next to the search box.
+- **Layout:** three columns like a social feed. Left: menu (Releases, Library, Profile), an “Add to library” button, your name. Middle: the page content. Right: global search, Waiting for you, Coming up. On a phone the columns stack, and a top bar holds a three-line button and the logo, with the search box below it. The button slides the menu in from the left.
 - **Logo:** the word Arc with a small arc mark ending in a coral dot.
 - **Signature element:** the score ring around each average.
 - **Colours:** background #FBFAFF, ink #16141F, muted text #615C73, lines #E6E3EE, main accent violet #5B3DF5, news accent coral #FF6B4A.
