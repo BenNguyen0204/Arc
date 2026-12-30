@@ -26,6 +26,11 @@ HELPERS = """
   const check = (ok, text) => { if (!ok) throw new Error("FAILED: " + text); };
   const near = (a, b, text) => check(Math.abs(a - b) <= 2, `${text}: ${a} and ${b}`);
   const same = (a, b, text) => check(a === b, `${text}: ${a} and ${b}`);
+  const add = async (n) => {
+    await row(n).getByRole("button", { name: `Add Series ${n} to library` }).click();
+    await page.locator("#add-box").getByRole("button", { name: "Save" }).click();
+    await row(n).getByRole("link", { name: "In library" }).waitFor();
+  };
   await page.evaluate(() => sessionStorage.clear());
 """
 
@@ -106,18 +111,18 @@ class BrowserTest(unittest.TestCase):
           await page.evaluate(() => { window.neverReloaded = true; });
           await row(30).scrollIntoViewIfNeeded();
           const before = await top(30);
-          const add = row(30).getByRole("button", { name: "Add Series 30 to library" });
+          const button = row(30).getByRole("button", { name: "Add Series 30 to library" });
           const box = page.locator("#add-box");
           for (const close of [
             () => page.keyboard.press("Escape"), () => page.click("#add-close"), () => page.mouse.click(5, 400),
           ]) {
-            await add.click();
+            await button.click();
             await box.locator("form").waitFor();
             await close();
             await box.waitFor({ state: "hidden" });
-            check(await add.evaluate((button) => button === document.activeElement), "focus is back on the button");
+            check(await button.evaluate((element) => element === document.activeElement), "focus is back on the button");
           }
-          await add.click();
+          await button.click();
           await box.getByLabel("Status of Series 30").selectOption("Watching");
           await box.getByLabel("Rate Series 30 9 out of 10").click();
           await box.getByLabel("Episode reached, Series 30").fill("4");
@@ -131,27 +136,20 @@ class BrowserTest(unittest.TestCase):
         """)
         self.assertEqual(self.mine(), [("Series 30", "Watching", 9, 4)])
 
-    def test_quick_add_edit_and_undo(self):
+    def test_undo_takes_it_out_again(self):
         self.run_code(HELPERS + """
           await page.goto(ADDRESS + "/");
-          await row(30).locator(".quick").click();
-          await toast.getByRole("button", { name: "Edit" }).click();
-          await page.locator("#add-box").getByLabel("Status of Series 30").waitFor();
-          await page.keyboard.press("Escape");
-        """)
-        self.assertEqual(self.mine(), [("Series 30", "Plan to watch", None, 0)])
-        self.run_code(HELPERS + """
-          await row(31).locator(".quick").click();
+          await add(31);
           const before = await top(31);
           await toast.getByRole("button", { name: "Undo" }).click();
           await row(31).getByRole("button", { name: "Add Series 31 to library" }).waitFor();
           near(await top(31), before, "same place");
         """)
-        self.assertEqual([title for title, *_ in self.mine()], ["Series 30"])
+        self.assertEqual(self.mine(), [])
 
     def test_a_failed_save_keeps_the_box_open(self):
         self.run_code(HELPERS + """
-          await page.goto(ADDRESS + "/recommend");
+          await page.goto(ADDRESS + "/");
           await row(5).getByRole("button", { name: "Add Series 5 to library" }).click();
           const save = page.locator("#add-box").getByRole("button", { name: "Save" });
           await save.waitFor();
@@ -170,7 +168,7 @@ class BrowserTest(unittest.TestCase):
         self.run_code(HELPERS + """
           const address = ADDRESS + "/?tab=anime&genre=Drama&sort=popularity";
           await page.goto(address);
-          await row(40).locator(".quick").click();
+          await add(40);
           const link = row(40).getByRole("link", { name: "In library" });
           await link.waitFor();
           const before = await top(40);

@@ -20,7 +20,6 @@
     <span>{{ t.title }}
       <small>{% if show %}{{ t.format }}{% else %}{{ "%.1f"|format(t.score) }} · {{ t.parts }} {{ "part" if t.parts == 1 else "parts" }}{% endif %}</small>
       <small>{{ (t.genres if show else t.genres.split(", "))[:3]|join(", ") }}</small>
-      {% if t.reason %}<small class="when">{{ t.reason }}</small>{% endif %}
       {% if show %}<small class="when">{% include "_release_when.html" %}</small>{% endif %}</span>
     {% if not show %}{{ ring(t.score) }}{% endif %}
     {% if show and current_user.is_authenticated %}{{ tick(t.external_id, t.title, t.seen) }}{% endif %}

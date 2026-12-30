@@ -9,7 +9,7 @@ Arc is a web app for tracking anime, manga, light novels, films and books, group
 - **Name:** Arc.
 - **Who it’s for:** one person tracking what they watch and read, starting with anime, manga and light novels, later films, TV and books.
 - **Core idea:** everything is grouped by series. A series such as Mushoku Tensei holds its anime seasons, manga and light novel as separate entries. Each entry is rated on its own, and the series score is the average of the rated entries.
-- **Three pages:** Releases (a feed of news), Library (your series) and Profile (your stats).
+- **Four pages:** Discover (popular anime to add), Releases (a feed of news), Library (your series) and Profile (your stats).
 - **Stack:** Flask, PostgreSQL, HTML/CSS/JS, deployed on Render.
 
 ## Scope
@@ -32,7 +32,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 | “New” badges and alerts on series with news | 2 | Driven by the feed and by unread chapters |
 | Profile page with stats | 2 |  |
 | Films, TV and books (TMDB, Open Library) | 3 | Same series model, Films & books tab |
-| Weighted scores, import from MyAnimeList, recommendations | Later |  |
+| Weighted scores, import from MyAnimeList | Later |  |
 
 ## Grouping into series
 
@@ -76,7 +76,6 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 
 - [ ] “Add to library” opens this list in a box over the page. Nothing is added until Save. Esc, a tap outside or the close button closes it. If saving fails, the box stays open with a short error.
 - [ ] Saving never reloads the page: the row changes to “In library” (a link to the series) and a message in the corner says “Added One Piece · Undo” for 5 seconds.
-- [ ] The + button adds the title right away as “Plan to watch” (or read). Its message also has Edit, which opens the box.
 - [ ] Ticking a title opens a panel with its status, rating and progress; unticking hides it. Titles already in the library show their current values and can be edited.
 - [ ] Choosing Completed fills progress to the total. Progress above 0 on a “Plan to…” title switches it to Watching or Reading.
 - [ ] Titles that aren’t out say “Not released yet”, with the air or release date when AniList has one. Manga show how many chapters are out (AniList when finished, MangaDex while ongoing).
@@ -84,19 +83,18 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] Save sends everything in one request. On the series page’s own list it then shows “Saved”, or “Removed. Undo” if something was removed.
 - [ ] Music videos and trailers (AniList format MUSIC) and titles linked only as CHARACTER or OTHER are not listed.
 
-## Discover and Recommend
+## Discover
 
-- [ ] Both show series, not seasons. Titles are grouped by their main title (see Grouping into series), with its name and poster.
+- [ ] Shows series, not seasons. Titles are grouped by their main title (see Grouping into series), with its name and poster.
 - [ ] Series score: the plain average of the AniList scores of its TV and movie parts. ONA and TV shorts only count if more than 50,000 AniList users have them. Manga, light novels and parts without a score never count. The row says how many counted: “8.7 · 5 parts”.
 - [ ] A series has a genre if any of those parts has it.
-- [ ] Discover: 50 series, sorted by Score, Popularity or Newest (when the newest part that is out started). Ones you have any part of say “In library”.
+- [ ] 50 series, sorted by Score, Popularity or Newest (when the newest part that is out started). Ones you have any part of say “In library”.
 - [ ] “Hide my series” (when logged in) shows the 50 best that you have no part of. New seasons of series you have only show in Releases.
 - [ ] Genre, sort and “Hide my series” stay on together, and in the address, so Back and reload show the same list. Opening Discover from the menu starts fresh.
-- [ ] Discover, Recommend and Library come back to the same place after Back, a reload, or the arrow on a series page.
-- [ ] Recommend: 20 series you have no part of, each with a reason such as “Because you rated Frieren 9”. Genres of series you rated 8 or more go up, genres of series below 5 go down, by at most one point. With fewer than 3 rated series, only the series score counts.
-- [ ] “Not interested” hides a series from both pages, with Undo for 5 seconds. Profile lists hidden series, each with Unhide.
-- [ ] “Genres I don’t want to see” on Profile hides every series with that genre from both pages, and its button on them.
-- [ ] The app builds the list in the background, once a day. The pages only read the database.
+- [ ] Discover and Library come back to the same place after Back, a reload, or the arrow on a series page.
+- [ ] “Not interested” hides a series, with Undo for 5 seconds. Profile lists hidden series, each with Unhide.
+- [ ] “Genres I don’t want to see” on Profile hides every series with that genre, and its button on Discover.
+- [ ] The app builds the list in the background, once a day. The page only reads the database.
 
 ## Releases feed
 
@@ -136,7 +134,7 @@ For you:
 
 The approved mockup is the Arc artboard on the [Anime tracker UI canvas](https://claude.ai/artifact/KyUnufemsfN92mXZcDdUnt).
 
-- **Layout:** three columns like a social feed. Left: menu (Releases, Library, Profile), an “Add to library” button, your name. Middle: the page content. Right: global search, Waiting for you, Coming up. From 1280px wide, the page grows up to 1600px: the sides stay 260px and 340px, and the middle takes the rest, with bigger rows. Over 1800px, Discover and Recommend show poster cards, three per row. The side columns stay in view while the page scrolls. On a phone the columns stack, and a top bar holds a three-line button and the logo, with the search box below it. The button slides the menu in from the left.
+- **Layout:** three columns like a social feed. Left: menu (Discover, Releases, Library, Profile), an “Add to library” button, your name. Middle: the page content. Right: global search, Waiting for you, Coming up. From 1280px wide, the page grows up to 1600px: the sides stay 260px and 340px, and the middle takes the rest, with bigger rows. Over 1800px, Discover shows poster cards, three per row. The side columns stay in view while the page scrolls. On a phone the columns stack, and a top bar holds a three-line button and the logo, with the search box below it. The button slides the menu in from the left.
 - **Logo:** the word Arc with a small arc mark ending in a coral dot.
 - **Signature element:** the score ring around each average.
 - **Colours:** background #FBFAFF, ink #16141F, muted text #615C73, lines #E6E3EE, main accent violet #5B3DF5, news accent coral #FF6B4A.

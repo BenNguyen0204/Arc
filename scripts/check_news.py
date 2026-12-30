@@ -1,4 +1,4 @@
-"""Look for news and refresh the lists on Discover and Recommend, as the app does each hour. Safe to run again."""
+"""Look for news and refresh the list on Discover, as the app does each hour. Safe to run again."""
 from app import anilist, app, series
 from app.news import check
 

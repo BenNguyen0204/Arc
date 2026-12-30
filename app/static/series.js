@@ -74,7 +74,7 @@ for (const row of document.querySelectorAll("[data-save]")) {
 // The arrow goes back to the list you came from, at the same place.
 const back = document.getElementById("back");
 const from = document.referrer && new URL(document.referrer);
-const lists = { "/": "Discover", "/recommend": "Recommend", "/library": "library" };
+const lists = { "/": "Discover", "/library": "library" };
 if (from && from.origin === location.origin) {
   if (lists[from.pathname]) sessionStorage.setItem("list", from.pathname + from.search);
   else if (from.pathname !== location.pathname) sessionStorage.removeItem("list"); // the same path is a save on this page

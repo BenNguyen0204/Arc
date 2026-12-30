@@ -67,7 +67,7 @@
 {% if genres or hidden_genres %}
 <section class="stats" id="genres" aria-labelledby="genres-title">
   <h2 id="genres-title">Genres I don’t want to see</h2>
-  <p>Tap a genre to turn it off. Series with that genre are left out of Discover and Recommend.</p>
+  <p>Tap a genre to turn it off. Series with that genre are left out of Discover.</p>
   <div class="genre-switches">
     {% for name in (genres + hidden_genres|list)|unique|sort %}
     {% set off = name in hidden_genres %}

@@ -1,6 +1,6 @@
 # Arc
 
-A web app to track the anime, manga and light novels you watch and read, with your own ratings, progress and notes.
+A web app to track the anime, manga and light novels you watch and read, with your own ratings, progress and notes. It also lists popular anime to add, and news about the series you have.
 
 **Try it:** https://arc-itu3.onrender.com (the first visit can take about a minute while the free server wakes up)
 

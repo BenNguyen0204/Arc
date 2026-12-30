@@ -195,10 +195,9 @@ class SeriesTest(unittest.TestCase):
 
     def test_pages_never_ask_anilist(self):
         self.assertIn("being put together", self.call("GET", "/").text)
-        self.assertIn("being put together", self.call("GET", "/recommend").text)
         self.refresh()
         self.fetch.reset_mock()
-        for path in ("/", "/?genre=Drama", "/?hide=1", "/recommend", "/profile"):
+        for path in ("/", "/?genre=Drama", "/?hide=1", "/profile"):
             self.assertEqual(self.call("GET", path).status_code, 200)
         self.fetch.assert_not_called()
 

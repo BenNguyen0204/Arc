@@ -295,14 +295,11 @@ h1:has(+ .tabs) { padding-bottom: 4px; border-bottom: 0; }
 .ring .fill { stroke: var(--violet); stroke-linecap: round; }
 .ring svg { display: block; width: 100%; height: 100%; }
 .ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 800 16px var(--heading); }
-.action { flex-shrink: 0; width: 176px; color: var(--muted); font-size: 14px; font-weight: 600; text-align: center; }
+.action { flex-shrink: 0; width: 132px; color: var(--muted); font-size: 14px; font-weight: 600; text-align: center; }
 .title-row .skip { width: 100%; padding: 0; border-color: transparent; background: transparent; color: var(--muted); font-weight: 600; }
 .title-row .skip:hover { background: var(--field); color: var(--ink); }
 .tag { display: inline-grid; place-items: center; height: 44px; padding: 0 16px; border-radius: 999px; background: var(--field); color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .tag:hover { text-decoration: underline; }
-.add-form { display: flex; justify-content: center; gap: 6px; }
-.title-row .quick { display: grid; flex-shrink: 0; place-items: center; width: 44px; padding: 0; }
-.title-row .quick:disabled { opacity: 0.6; }
 
 /* Library */
 .tabs small { font-size: inherit; font-weight: 400; }
@@ -503,12 +500,11 @@ html:has(#add-box[open]) { overflow: hidden; scrollbar-gutter: stable; } /* the 
   .panel { padding-left: 20px; }
   .library-row .title-row > svg { display: none; }
   .scored { flex-wrap: wrap; }
-  .action { width: 100%; text-align: left; }
+  .action { width: 100%; padding-left: 60px; text-align: left; }
   .title-row .tick { order: 0; }
   .action:has(.skip) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .title-row .skip { width: auto; padding: 0 12px; }
-  .ranked .action { padding-left: 42px; }
-  .add-form { justify-content: flex-start; }
+  .ranked .action { padding-left: 102px; }
 }
 
 /* Phone: columns stack, and the menu slides in from the button in the top bar */
@@ -560,7 +556,7 @@ html:has(#add-box[open]) { overflow: hidden; scrollbar-gutter: stable; } /* the 
   .scored .ring b, .library-row .ring b { font-size: 22px; }
 }
 
-/* Very wide screens: Discover and Recommend as poster cards */
+/* Very wide screens: Discover as poster cards */
 @media (min-width: 1801px) {
   .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; padding: 20px; }
   .cards .title-row { position: relative; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) auto; align-items: start; gap: 14px; padding: 0 0 14px; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }

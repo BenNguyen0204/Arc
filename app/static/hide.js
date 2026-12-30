@@ -1,4 +1,4 @@
-// "Not interested" on Discover and Recommend: hides the series right away, with Undo for 5 seconds.
+// "Not interested" on Discover: hides the series right away, with Undo for 5 seconds.
 
 function showRow(row, visible) {
   row.hidden = !visible;

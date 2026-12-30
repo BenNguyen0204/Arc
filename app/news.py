@@ -138,7 +138,7 @@ def _check_quietly():
 
 
 def _refresh_series_quietly():
-    """The lists on Discover and Recommend, once a day. Asked every hour, so a failed try is soon repeated."""
+    """The list on Discover, once a day. Asked every hour, so a failed try is soon repeated."""
     with app.app_context():
         try:
             series.refresh_if_old()

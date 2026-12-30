@@ -124,7 +124,7 @@ class PostRead(db.Model):
 
 
 class Series(db.Model):
-    """One story on Discover and Recommend, all its seasons and films together. Shared by everyone. See series.py."""
+    """One story on Discover, all its seasons and films together. Shared by everyone. See series.py."""
     __tablename__ = "series"
     root_id = db.Column(db.Integer, primary_key=True, autoincrement=False)  # AniList id of the franchise root
     title = db.Column(db.Text, nullable=False)

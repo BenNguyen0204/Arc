@@ -106,19 +106,6 @@ def not_ready():
     return None if series_lists.updated_at() else "The list is being put together. Come back in about 10 minutes."
 
 
-@app.get("/recommend")
-def recommend():
-    genres = anilist.anime_genres()
-    genre = request.args.get("genre") or None
-    if genre and genres and genre not in genres:
-        abort(404)
-    genres, genre = without_hidden(genres, genre)
-    return fresh_page(
-        "recommend.html", genres=genres, genre=genre, rows=series_lists.recommendations(current_user.id, genre),
-        ok=True, hours=None, owned=set(), empty=not_ready() or "Nothing left to recommend here. Try another genre.",
-    )
-
-
 @app.post("/hidden-series/<int:root_id>")
 def hide_series(root_id):
     """Not interested, or with hide=0 shows the series again."""
@@ -617,25 +604,20 @@ def create_collection():
         abort(400)
     back = request.form.get("back")  # only from Discover: its choices, so saving the checklist returns to them
     owned = my_anilist_ids()
-    collection_id, entries, is_new = owned.get(str(external_id)), [], False
+    collection_id = owned.get(str(external_id))
     if collection_id is None:
         try:
             title, related, root = find_series(external_id, owned)
         except anilist.AniListError:
-            if by_script():
-                abort(502)
             error = "AniList isn't answering right now, so nothing was added. Try again in a minute."
             return render_template("add.html", q="", results=[], error=error), 502
         lock_user()
         owned |= my_anilist_ids()  # again, because a double click may just have added it
         collection_id = owned.get(title["external_id"])
         if collection_id is None:
-            collection_id, is_new = series_for(owned, related, root)
-            entries = [new_entry(collection_id, title)]
-            db.session.add_all(entries)
+            collection_id, _ = series_for(owned, related, root)
+            db.session.add(new_entry(collection_id, title))
         db.session.commit()
-    if by_script():
-        return saved_series(collection_id, entries, is_new)
     return redirect(url_for("pick_entries", collection_id=collection_id, back=back))
 
 
@@ -678,15 +660,14 @@ def series_for(owned, related, root):
     return collection.id, True
 
 
-def saved_series(collection_id, added, is_new=False, **more):
+def saved_series(collection_id, added, is_new, removed, in_library):
     """What add.js needs after a save: the series, and what Undo has to take out again."""
     collection = own_collection(collection_id)
     undo = {"collection_id": [collection.id]} if is_new else {"entry_id": [entry.id for entry in added]}
     return {
         "name": collection.name, "url": url_for("series", collection_id=collection.id),
-        "edit": url_for("pick_entries", collection_id=collection.id), "undo": undo if added else None,
-        "in_library": True,
-    } | more
+        "undo": undo if added else None, "removed": removed, "in_library": in_library,
+    }
 
 
 @app.route("/add/<int:external_id>", methods=["GET", "POST"])
