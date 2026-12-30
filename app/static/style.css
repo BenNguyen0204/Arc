@@ -518,6 +518,31 @@ p.toast { margin: 0; padding: 14px 20px; }
 @media (max-width: 796px) {
   .glance { padding: 14px 16px; }
 }
+/* Large screens: the middle column takes all the room between the sides, with bigger rows */
+@media (min-width: 1280px) {
+  .layout { max-width: 1600px; }
+  .menu { flex-basis: 260px; }
+  main { max-width: none; }
+  .glance { flex-shrink: 0; }
+  .scored, .library-row .title-row { gap: 18px; padding-top: 18px; padding-bottom: 18px; }
+  .scored > img, .library-row img { width: 69px; height: 102px; border-radius: 8px; }
+  .scored > span, .library-row .title-row > span { font-size: 21px; line-height: 1.25; }
+  .scored small, .library-row small { margin-top: 4px; font-size: 15px; }
+  .scored .ring, .library-row .ring { width: 76px; height: 76px; }
+  .scored .ring b, .library-row .ring b { font-size: 22px; }
+}
+
+/* Very wide screens: Discover and Recommend as poster cards */
+@media (min-width: 1801px) {
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; padding: 20px; }
+  .cards .title-row { position: relative; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) auto; align-items: start; gap: 14px; padding: 0 0 14px; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+  .cards img { grid-column: 1 / -1; width: 100%; height: auto; aspect-ratio: 2 / 3; border-radius: 0; }
+  .cards .title-row > span { padding-left: 16px; }
+  .cards .ring { margin-right: 16px; }
+  .cards .rank { position: absolute; top: 12px; left: 12px; width: auto; min-width: 40px; padding: 8px 10px; border-radius: 999px; background: var(--surface); }
+  .cards .action { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; width: auto; padding: 0 16px; }
+  .cards .skip { width: auto; padding: 0 12px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .menu, .menu.open { transition: none; }
 }
