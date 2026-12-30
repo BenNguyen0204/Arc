@@ -51,7 +51,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] A **New** badge shows when the series has unread news or new chapters past your progress.
 - [ ] Search box filters the list by name as you type, from the first letter; names that start with the text come first, then names that contain it; no match shows a message and a Clear search button.
 - [ ] Sort: Top rated, A to Z (ignoring a leading “The”), Most entries, Recently added.
-- [ ] A “…” menu on each row has “Remove from library”.
+- [ ] A “…” menu on each row has “Remove from library”. The row goes away without reloading, with Undo for 5 seconds.
 - [ ] Clicking a row opens the series page, with a back button to the library.
 
 ## Series page
@@ -74,11 +74,14 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 
 ## Add to library checklist
 
+- [ ] “Add to library” opens this list in a box over the page. Nothing is added until Save. Esc, a tap outside or the close button closes it. If saving fails, the box stays open with a short error.
+- [ ] Saving never reloads the page: the row changes to “In library” (a link to the series) and a message in the corner says “Added One Piece · Undo” for 5 seconds.
+- [ ] The + button adds the title right away as “Plan to watch” (or read). Its message also has Edit, which opens the box.
 - [ ] Ticking a title opens a panel with its status, rating and progress; unticking hides it. Titles already in the library show their current values and can be edited.
 - [ ] Choosing Completed fills progress to the total. Progress above 0 on a “Plan to…” title switches it to Watching or Reading.
 - [ ] Titles that aren’t out say “Not released yet”, with the air or release date when AniList has one. Manga show how many chapters are out (AniList when finished, MangaDex while ongoing).
 - [ ] Unticking a title you own shows “Will be removed when you save”; Save asks before removing.
-- [ ] Save sends everything in one request, then shows “Saved”, or “Removed. Undo” if something was removed.
+- [ ] Save sends everything in one request. On the series page’s own list it then shows “Saved”, or “Removed. Undo” if something was removed.
 - [ ] Music videos and trailers (AniList format MUSIC) and titles linked only as CHARACTER or OTHER are not listed.
 
 ## Discover and Recommend
@@ -88,7 +91,8 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] A series has a genre if any of those parts has it.
 - [ ] Discover: 50 series, sorted by Score, Popularity or Newest (when the newest part that is out started). Ones you have any part of say “In library”.
 - [ ] “Hide my series” (when logged in) shows the 50 best that you have no part of. New seasons of series you have only show in Releases.
-- [ ] Genre, sort and “Hide my series” stay on together, and after you add a series from Discover and save, you are back on Discover with the same choices. Opening Discover from the menu starts fresh.
+- [ ] Genre, sort and “Hide my series” stay on together, and in the address, so Back and reload show the same list. Opening Discover from the menu starts fresh.
+- [ ] Discover, Recommend and Library come back to the same place after Back, a reload, or the arrow on a series page.
 - [ ] Recommend: 20 series you have no part of, each with a reason such as “Because you rated Frieren 9”. Genres of series you rated 8 or more go up, genres of series below 5 go down, by at most one point. With fewer than 3 rated series, only the series score counts.
 - [ ] “Not interested” hides a series from both pages, with Undo for 5 seconds. Profile lists hidden series, each with Unhide.
 - [ ] “Genres I don’t want to see” on Profile hides every series with that genre from both pages, and its button on them.

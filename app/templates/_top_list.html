@@ -1,5 +1,6 @@
 {% from "_ring.html" import ring %}
 {% from "_tick.html" import tick %}
+{% from "_add_form.html" import add_form with context %}
 {% if hours is not none %}
 <p class="updated">Updated {{ "less than an hour" if hours == 0 else "1 hour" if hours == 1 else "%d hours"|format(hours) }} ago</p>
 {% endif %}
@@ -13,7 +14,7 @@
 <ol class="titles{% if not show %} cards{% endif %}">
   {% for t in rows %}
   {# show is set on Releases, where a row is one title. Elsewhere it is a whole series. #}
-  <li class="title-row{% if ranked %} ranked{% endif %} scored{% if t.seen %} seen{% endif %}"{% if show %} data-order="{{ t.order }}"{% endif %}>
+  <li class="title-row{% if ranked %} ranked{% endif %} scored{% if t.seen %} seen{% endif %}"{% if show %} data-order="{{ t.order }}"{% else %} data-row="{{ t.root_id }}"{% endif %}>
     {% if ranked %}<div class="rank">{{ loop.index }}</div>{% endif %}
     <img src="{{ t.cover_url }}" alt="" loading="lazy">
     <span>{{ t.title }}
@@ -27,12 +28,9 @@
       {% if show and (t.source, t.external_id) in owned %}
       In your library
       {% elif not show and t.root_id in owned %}
-      <span class="tag">In library</span>
+      <a class="tag" href="{{ url_for('series', collection_id=owned[t.root_id]) }}">In library</a>
       {% else %}
-      <form method="post" action="{{ url_for('create_collection') }}">
-        {% if back is defined %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
-        <button name="external_id" value="{{ t.external_id if show else t.first_id }}" aria-label="Add {{ t.title }} to library" data-saving="Adding…">Add to library</button>
-      </form>
+      {{ add_form(t.external_id if show else t.first_id, t.title, back if back is defined else none) }}
       {% endif %}
       {% if not show and current_user.is_authenticated %}
       <button type="button" class="skip" data-hide="{{ url_for('hide_series', root_id=t.root_id) }}" data-title="{{ t.title }}" aria-label="Not interested in {{ t.title }}">Not interested</button>

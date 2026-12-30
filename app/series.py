@@ -100,6 +100,11 @@ def owned_roots(user_id):
     )
 
 
+def owned_series(user_id):
+    """{root id: id of the series in this user's library}. The oldest one, if they split it."""
+    return dict(owned_roots(user_id).add_columns(Collection.id).order_by(Collection.id.desc()).all())
+
+
 def hidden_roots(user_id):
     """A query for the root ids of the series this user is not interested in."""
     # Through the parts, so it still works if a later refresh finds a different root for the series.

@@ -46,7 +46,11 @@ for (const button of document.querySelectorAll("[data-remove-url]")) {
     if (!removeTitle) {
       const entries = { 0: "", 1: " and its 1 entry" }[entryCount] ?? ` and its ${entryCount} entries`;
       ask("Remove this series?", [bold(series), `${entries} will be removed from your library.`],
-        "Your ratings, progress and notes go too.", [["Remove series", () => post(removeUrl)]]);
+        "Your ratings, progress and notes go too.", [["Remove series", () => {
+          const row = button.closest(".library-row");
+          if (row) removeRows([row]); // library.js, without leaving the page
+          else post(removeUrl);
+        }]]);
       return;
     }
     const text = [`${removeTitle} will be removed from `, bold(series), "."];
@@ -84,42 +88,45 @@ document.addEventListener("keydown", (event) => {
 });
 
 // Checklist: unticking something you own marks it for removal, and Save asks first.
-const checklist = document.getElementById("checklist");
-for (const box of document.querySelectorAll("[data-removes]")) {
-  box.addEventListener("change", () => {
-    document.getElementById(box.dataset.removes).disabled = box.checked;
-    document.getElementById(`${box.dataset.removes}-note`).hidden = box.checked;
+// send saves the form: as a normal page, or without leaving it (add.js).
+function setUpChecklist(checklist, send) {
+  for (const box of checklist.querySelectorAll("[data-removes]")) {
+    box.addEventListener("change", () => {
+      document.getElementById(box.dataset.removes).disabled = box.checked;
+      document.getElementById(`${box.dataset.removes}-note`).hidden = box.checked;
+    });
+  }
+  checklist.addEventListener("submit", (event) => {
+    const removing = [...checklist.querySelectorAll("[data-removes]:not(:checked)")];
+    event.preventDefault();
+    if (!removing.length) return send();
+    const here = removing.filter((box) => "here" in box.dataset); // the others belong to another series
+    const adding = checklist.querySelector("[name=external_id]:checked");
+    const last = !adding && here.length > 0 && here.length === Number(checklist.dataset.entryCount);
+    const one = removing.length === 1;
+    const allHere = here.length === removing.length;
+    const names = removing.map((box) => (allHere ? box.dataset.here : box.dataset.title));
+    const title = one ? "Remove this entry?" : `Remove ${removing.length} entries?`;
+    const text = [`${new Intl.ListFormat("en").format(names)} will be removed from `,
+      allHere ? bold(checklist.dataset.series) : "your library", "."];
+    if (last) {
+      const removeSeries = () => {
+        document.getElementById("remove-series").disabled = false;
+        send();
+      };
+      const question = here.length === 1 ? "It’s the last entry in this series." : "They’re the last entries in this series.";
+      ask(title, text, `${question} Do you want to remove the series too?`, [
+        ["Keep empty series", send],
+        ["Remove series", removeSeries],
+      ]);
+    } else {
+      ask(title, text, `Your ${one ? "rating" : "ratings"}, progress and notes go too.`,
+        [[one ? "Remove entry" : "Remove entries", send]]);
+    }
   });
 }
-checklist?.addEventListener("submit", (event) => {
-  const removing = [...checklist.querySelectorAll("[data-removes]:not(:checked)")];
-  if (!removing.length) return;
-  event.preventDefault();
-  const here = removing.filter((box) => "here" in box.dataset); // the others belong to another series
-  const adding = checklist.querySelector("[name=external_id]:checked");
-  const last = !adding && here.length > 0 && here.length === Number(checklist.dataset.entryCount);
-  const one = removing.length === 1;
-  const allHere = here.length === removing.length;
-  const names = removing.map((box) => (allHere ? box.dataset.here : box.dataset.title));
-  const title = one ? "Remove this entry?" : `Remove ${removing.length} entries?`;
-  const text = [`${new Intl.ListFormat("en").format(names)} will be removed from `,
-    allHere ? bold(checklist.dataset.series) : "your library", "."];
-  const save = () => {
-    showSaving(checklist); // submit() doesn't send the event saving.js listens for
-    checklist.submit();
-  };
-  if (last) {
-    const removeSeries = () => {
-      document.getElementById("remove-series").disabled = false;
-      save();
-    };
-    const question = here.length === 1 ? "It’s the last entry in this series." : "They’re the last entries in this series.";
-    ask(title, text, `${question} Do you want to remove the series too?`, [
-      ["Keep empty series", save],
-      ["Remove series", removeSeries],
-    ]);
-  } else {
-    ask(title, text, `Your ${one ? "rating" : "ratings"}, progress and notes go too.`,
-      [[one ? "Remove entry" : "Remove entries", save]]);
-  }
+const pageChecklist = document.getElementById("checklist");
+if (pageChecklist) setUpChecklist(pageChecklist, () => {
+  showSaving(pageChecklist); // submit() doesn't send the event saving.js listens for
+  pageChecklist.submit();
 });

@@ -107,6 +107,64 @@ class AddTest(unittest.TestCase):
         anilist.search("title")
         self.assertEqual(self.fetch.call_count, 3)
 
+    def stay(self, client, path, **data):
+        """The way add.js sends it."""
+        return self.call(client, "POST", path, data=data | {"stay": "1"})
+
+    def titles(self):
+        return sorted(e.external_id for e in Entry.query.join(Collection).filter(
+            Entry.deleted_at.is_(None), Collection.deleted_at.is_(None)))
+
+    def test_add_box_adds_nothing_until_saved(self):
+        form = self.call(self.ana, "GET", "/add/1?stay=1").text
+        self.assertNotIn("<html", form)
+        self.assertIn('action="/add/1"', form)
+        self.assertEqual(form.count(" checked"), 1)
+        self.assertEqual(Collection.query.count(), 0)
+        saved = self.stay(self.ana, "/add/1", external_id=["1", "2"], status_1="Watching", rating_1="9", progress_1="3").json
+        self.assertEqual((saved["name"], saved["in_library"], saved["removed"]), ("Title 1", True, None))
+        self.assertEqual(self.titles(), ["1", "2"])
+        entry = Entry.query.filter_by(external_id="1").one()
+        self.assertEqual((entry.status, entry.rating, entry.progress), ("Watching", 9, 3))
+        # Again, as a second click would: no copies, and nothing for Undo to take out.
+        self.assertIsNone(self.stay(self.ana, "/add/1", external_id=["1", "2"]).json["undo"])
+        self.assertEqual(self.titles(), ["1", "2"])
+        self.assertIn('action="/collections/', self.call(self.ana, "GET", "/add/1?stay=1").text)  # now it edits the series
+        self.assertEqual(self.stay(self.bob, "/undo-add", **saved["undo"]).status_code, 404)
+        self.assertEqual(self.stay(self.ana, "/undo-add", **saved["undo"]).status_code, 204)
+        self.assertEqual(self.titles(), [])
+        self.assertNotIn("Removed", self.call(self.ana, "GET", "/library").text)  # no second message later
+
+    def test_add_box_errors_change_nothing(self):
+        self.assertEqual(self.stay(self.ana, "/add/1").status_code, 400)  # nothing ticked
+        self.assertEqual(self.stay(self.ana, "/add/1", external_id="1", rating_1="11").status_code, 400)
+        self.assertEqual(self.call(self.ana, "GET", "/add/999?stay=1").status_code, 404)
+        self.assertEqual(self.stay(self.ana, "/undo-add").status_code, 400)
+        self.clear_cache()
+        self.fetch.side_effect = anilist.AniListError
+        self.assertEqual(self.call(self.ana, "GET", "/add/1?stay=1").status_code, 502)
+        self.assertEqual(self.stay(self.ana, "/add/1", external_id="1").status_code, 502)
+        self.assertEqual(self.stay(self.ana, "/collections", external_id="1").status_code, 502)
+        self.assertEqual(Collection.query.count(), 0)
+
+    def test_quick_add_undo_keeps_what_you_had(self):
+        first = self.stay(self.ana, "/collections", external_id="1").json
+        self.assertEqual(Entry.query.one().status, "Plan to watch")
+        second = self.stay(self.ana, "/collections", external_id="2").json
+        self.assertEqual(first["url"], second["url"])
+        self.stay(self.ana, "/undo-add", **second["undo"])
+        self.assertEqual(self.titles(), ["1"])
+        self.stay(self.ana, "/undo-add", **first["undo"])
+        self.assertEqual(self.titles(), [])
+
+    def test_removing_in_the_add_box_can_be_undone(self):
+        edit = self.stay(self.ana, "/collections", external_id="1").json["edit"]
+        saved = self.stay(self.ana, edit, remove=str(Entry.query.one().id), remove_series="1").json
+        self.assertFalse(saved["in_library"])
+        self.assertEqual(self.titles(), [])
+        self.assertEqual(self.stay(self.ana, "/restore", **saved["removed"]).status_code, 204)
+        self.assertEqual(self.titles(), ["1"])
+
     def test_add_series_and_pick_entries(self):
         path = self.add(self.ana, 1).location
         page = self.call(self.ana, "GET", path).text

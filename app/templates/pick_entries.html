@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% from "_controls.html" import status_select, rating_dots, progress_box %}
 {% from "_remove.html" import confirm_box %}
 {% block title %}{{ collection.name }}{% endblock %}
 {% block content %}
@@ -7,35 +6,7 @@
 {% if error %}
 <p class="error" role="alert">{{ error }}</p>
 {% else %}
-<p class="empty">This series is in your library. Tick anything else you want to track with it, or untick something to remove it.</p>
-<form id="checklist" method="post" autocomplete="off" data-series="{{ collection.name }}" data-entry-count="{{ entry_count }}">
-  <input type="hidden" id="remove-series" name="remove_series" value="1" disabled>
-  {% for type, heading in [("anime", "Anime"), ("movie", "Films"), ("manga", "Manga"), ("novel", "Light novels")] %}
-  {% for t in titles if t.type == type %}
-  {% if loop.first %}<h2>{{ heading }}</h2>{% endif %}
-  {% set id = t.external_id %}
-  {% set entry = owned.get(id) %}
-  {% set total = t.latest_released if t.latest_released is not none else (entry.latest_released if entry else none) %}
-  <label class="title-row">
-    <input type="checkbox" data-opens="panel-{{ id }}" {% if entry %}checked data-removes="remove-{{ entry.id }}" data-title="{{ t.title }}" {% if entry.collection_id == collection.id %}data-here="{{ t.title|short_title(type, collection.name) }}"{% endif %}{% else %}name="external_id" value="{{ id }}"{% endif %}>
-    <img src="{{ t.cover_url }}" alt="" loading="lazy">
-    <span>{{ t.title }}<small>
-      {%- if t.released %}{{ t.year or "Date not announced" }}{% else %}Not released yet{% if t.start_date %} · {{ "Release" if type in ("manga", "novel") else "Air" }} date: {{ t.start_date }}{% endif %}{% endif %}
-      {%- if t.chapters_out %} · {{ t.chapters_out }} {{ "chapter" if t.chapters_out == 1 else "chapters" }} out{% endif %}
-      {%- if entry %} · In your library{% endif %}</small>
-      {% if entry %}<small class="will-remove" id="remove-{{ entry.id }}-note" role="status" hidden>Will be removed when you save</small>{% endif %}</span>
-  </label>
-  {% if entry %}<input type="hidden" id="remove-{{ entry.id }}" name="remove" value="{{ entry.id }}" disabled>{% endif %}
-  <fieldset class="panel" id="panel-{{ id }}" data-controls aria-label="Your tracking for {{ t.title }}" {% if not entry %}hidden disabled{% endif %}>
-    <div><span aria-hidden="true">Status</span>{{ status_select(t.title, statuses_for(type), entry.status if entry else default_status(type), "status_" ~ id) }}</div>
-    <div><span aria-hidden="true">Rating</span>{{ rating_dots(t.title, entry.rating if entry else none, "rating_" ~ id) }}</div>
-    {% if type in units %}{{ progress_box(t.title, units[type], entry.progress if entry else 0, total, entry.status if entry else "", t.release_status in ongoing, "progress_" ~ id, may_pass=count_may_lag(type, t.release_status)) }}{% endif %}
-  </fieldset>
-  {% endfor %}
-  {% endfor %}
-  {% if titles|selectattr("chapters_out")|list %}<p class="note">Chapter counts for ongoing manga come from MangaDex.</p>{% endif %}
-  <div class="save"><button class="primary" type="submit" data-saving="Saving…">Save</button></div>
-</form>
+{% include "_checklist.html" %}
 {{ confirm_box() }}
 <script src="{{ url_for('static', filename='controls.js') }}"></script>
 {% endif %}

@@ -1,0 +1,16 @@
+{# The box that "Add to library" opens. Include it once on a page with add_form buttons. #}
+{% from "_remove.html" import confirm_box %}
+{% if current_user.is_authenticated %}
+<dialog id="add-box" aria-labelledby="add-title" data-undo="{{ url_for('undo_add') }}" data-restore="{{ url_for('restore') }}">
+  <div class="add-head">
+    <h2 id="add-title"></h2>
+    <button type="button" id="add-close" aria-label="Close">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+    </button>
+  </div>
+  <div id="add-body" aria-live="polite"></div>
+</dialog>
+{{ confirm_box() }}
+<script src="{{ url_for('static', filename='controls.js') }}"></script>
+<script src="{{ url_for('static', filename='add.js') }}"></script>
+{% endif %}

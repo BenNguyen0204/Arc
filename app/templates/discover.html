@@ -25,5 +25,7 @@
 </div>
 {% set ranked = true %}
 {% include "_top_list.html" %}
+{% include "_add_box.html" %}
 {% if current_user.is_authenticated %}<script src="{{ url_for('static', filename='hide.js') }}"></script>{% endif %}
+<script src="{{ url_for('static', filename='keep-place.js') }}"></script>
 {% endblock %}

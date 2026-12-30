@@ -295,10 +295,14 @@ h1:has(+ .tabs) { padding-bottom: 4px; border-bottom: 0; }
 .ring .fill { stroke: var(--violet); stroke-linecap: round; }
 .ring svg { display: block; width: 100%; height: 100%; }
 .ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 800 16px var(--heading); }
-.action { flex-shrink: 0; width: 132px; color: var(--muted); font-size: 14px; font-weight: 600; text-align: center; }
+.action { flex-shrink: 0; width: 176px; color: var(--muted); font-size: 14px; font-weight: 600; text-align: center; }
 .title-row .skip { width: 100%; padding: 0; border-color: transparent; background: transparent; color: var(--muted); font-weight: 600; }
 .title-row .skip:hover { background: var(--field); color: var(--ink); }
-.tag { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--field); font-size: 13px; }
+.tag { display: inline-grid; place-items: center; height: 44px; padding: 0 16px; border-radius: 999px; background: var(--field); color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.tag:hover { text-decoration: underline; }
+.add-form { display: flex; justify-content: center; gap: 6px; }
+.title-row .quick { display: grid; flex-shrink: 0; place-items: center; width: 44px; padding: 0; }
+.title-row .quick:disabled { opacity: 0.6; }
 
 /* Library */
 .tabs small { font-size: inherit; font-weight: 400; }
@@ -470,11 +474,26 @@ dialog .primary { width: auto; height: 44px; margin: 0; border-color: var(--viol
 .posters button { height: auto; padding: 0; border: 0; border-radius: 8px; background: transparent; }
 .posters img { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 8px; object-fit: cover; background: var(--field); }
 .posters button:hover img { outline: 3px solid var(--violet); }
-.toast { position: fixed; bottom: 20px; left: 50%; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 40px); padding: 8px 8px 8px 20px; border-radius: 18px; background: var(--ink); color: #FFFFFF; font-size: 15px; transform: translateX(-50%); animation: toast-gone 0s 5s forwards; }
+.toast { position: fixed; z-index: 5; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 40px); padding: 8px 8px 8px 20px; border-radius: 18px; background: var(--ink); color: #FFFFFF; font-size: 15px; animation: toast-gone 0s 5s forwards; }
 .toast:hover, .toast:focus-within { animation-play-state: paused; } /* don't vanish while someone is reaching for Undo */
 .toast span { overflow-wrap: anywhere; }
 p.toast { margin: 0; padding: 14px 20px; }
 .toast button { flex-shrink: 0; height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: #FFFFFF; color: var(--ink); font-size: 15px; font-weight: 700; }
+/* The Add box: the checklist scrolls, its title and Save stay in view */
+html:has(#add-box[open]) { overflow: hidden; scrollbar-gutter: stable; } /* the page behind keeps its place */
+#add-box { width: min(640px, calc(100% - 24px)); max-height: min(760px, calc(100dvh - 24px)); padding: 0; overflow: hidden; }
+#add-box[open] { display: flex; flex-direction: column; }
+.add-head { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 20px; border-bottom: 1px solid var(--line); }
+.add-head h2 { flex: 1; min-width: 0; }
+#add-close { display: grid; flex-shrink: 0; place-items: center; width: 44px; padding: 0; border: 0; }
+#add-close:hover { background: var(--field); }
+#add-body { min-height: 0; overflow-y: auto; }
+#add-body form { display: block; }
+#add-body p { margin: 0; }
+#add-body h2 { padding: 16px 20px 4px; font-size: 18px; }
+#add-body select { width: auto; margin: 0 0 0 -4px; padding: 0 4px; border: 0; font-size: 14px; }
+#add-body .primary { width: 100%; height: 48px; }
+#add-body .save { z-index: 1; }
 @keyframes toast-gone { to { visibility: hidden; } }
 
 @media (max-width: 479px) {
@@ -484,11 +503,12 @@ p.toast { margin: 0; padding: 14px 20px; }
   .panel { padding-left: 20px; }
   .library-row .title-row > svg { display: none; }
   .scored { flex-wrap: wrap; }
-  .action { width: 100%; padding-left: 60px; text-align: left; }
+  .action { width: 100%; text-align: left; }
   .title-row .tick { order: 0; }
-  .action:has(.skip) { display: flex; align-items: center; gap: 8px; }
+  .action:has(.skip) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .title-row .skip { width: auto; padding: 0 12px; }
-  .ranked .action { padding-left: 102px; }
+  .ranked .action { padding-left: 42px; }
+  .add-form { justify-content: flex-start; }
 }
 
 /* Phone: columns stack, and the menu slides in from the button in the top bar */

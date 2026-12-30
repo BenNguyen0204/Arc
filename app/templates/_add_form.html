@@ -1,0 +1,12 @@
+{# "Add to library" and quick add. add.js makes them work in place; without it the form opens the checklist page. #}
+{% macro add_form(id, title, back=None) %}
+<form class="add-form" method="post" action="{{ url_for('create_collection') }}" data-form="{{ url_for('add_series', external_id=id) }}" data-title="{{ title }}">
+  {% if back is not none %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+  <button name="external_id" value="{{ id }}" aria-label="Add {{ title }} to library" data-saving="Adding…">Add to library</button>
+  {% if current_user.is_authenticated %}
+  <button type="button" class="quick" aria-label="Quick add {{ title }}, without choosing anything" title="Quick add as Plan to watch or read">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+  </button>
+  {% endif %}
+</form>
+{% endmacro %}

@@ -44,5 +44,6 @@
   </div>
   {% endif %}
 </div>
+{% if tab == "all" %}{% include "_add_box.html" %}{% endif %}
 {% if current_user.is_authenticated %}<script src="{{ url_for('static', filename='releases.js') }}"></script>{% endif %}
 {% endblock %}

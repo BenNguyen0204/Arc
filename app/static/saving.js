@@ -13,11 +13,12 @@ document.addEventListener("submit", (event) => {
   if (!event.defaultPrevented) showSaving(event.target); // prevented = a question is asked first
 });
 // The browser's Back button can bring the page back as it was, so turn the buttons on again.
-window.addEventListener("pageshow", () => {
-  for (const button of document.querySelectorAll("button[data-text]")) {
+window.addEventListener("pageshow", () => resetSaving(document));
+function resetSaving(root) {
+  for (const button of root.querySelectorAll("button[data-text]")) {
     button.textContent = button.dataset.text;
     button.ariaLabel = button.dataset.label || null;
     button.disabled = false;
     delete button.dataset.text;
   }
-});
+}

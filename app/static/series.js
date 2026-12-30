@@ -71,6 +71,21 @@ for (const row of document.querySelectorAll("[data-save]")) {
   addEventListener("pagehide", sendWaiting);
 }
 
+// The arrow goes back to the list you came from, at the same place.
+const back = document.getElementById("back");
+const from = document.referrer && new URL(document.referrer);
+const lists = { "/": "Discover", "/recommend": "Recommend", "/library": "library" };
+if (from && from.origin === location.origin) {
+  if (lists[from.pathname]) sessionStorage.setItem("list", from.pathname + from.search);
+  else if (from.pathname !== location.pathname) sessionStorage.removeItem("list"); // the same path is a save on this page
+}
+const list = sessionStorage.getItem("list");
+if (list) {
+  back.href = list;
+  back.ariaLabel = `Back to ${lists[new URL(list, location).pathname]}`;
+}
+back.addEventListener("click", () => sessionStorage.setItem("arrow-back", "1"));
+
 // Rename: swaps the title for a text box.
 const rename = document.getElementById("rename");
 const renameForm = document.getElementById("rename-form");

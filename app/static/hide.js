@@ -1,26 +1,5 @@
 // "Not interested" on Discover and Recommend: hides the series right away, with Undo for 5 seconds.
 
-function showToast(text, undo) {
-  document.querySelector(".toast")?.remove();
-  const toast = document.createElement("div");
-  toast.className = "toast";
-  toast.role = undo ? "status" : "alert";
-  const message = document.createElement("span");
-  message.textContent = text;
-  toast.append(message);
-  if (undo) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = "Undo";
-    button.addEventListener("click", () => {
-      toast.remove();
-      undo();
-    });
-    toast.append(button);
-  }
-  document.body.append(toast);
-}
-
 function showRow(row, visible) {
   row.hidden = !visible;
   let rank = 0;
@@ -35,7 +14,7 @@ async function setHidden(button, hide) {
   const after = hide && [...row.parentElement.querySelectorAll("li:not([hidden]) [data-hide]")]
     .find((other) => row.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
   (after || next)?.focus({ preventScroll: true });
-  if (hide) showToast(`${button.dataset.title} is hidden.`, () => setHidden(button, false));
+  if (hide) showToast(`${button.dataset.title} is hidden.`, [["Undo", () => setHidden(button, false)]]);
   // One at a time, so a quick Undo can't arrive before the save it undoes.
   const before = button.saving;
   button.saving = (async () => {

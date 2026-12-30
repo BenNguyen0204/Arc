@@ -55,48 +55,52 @@ function showControls(box) {
   }
 }
 
-for (const box of document.querySelectorAll("[data-controls]")) {
-  const watched = box.querySelector("[data-watched]"); // only films and one-episode specials
-  box.addEventListener("click", (event) => {
-    const dot = event.target.closest(".dots button");
-    if (dot) changeControl(box, "rating", control(box, "rating").value === dot.value ? "" : dot.value);
-    const step = event.target.dataset.step;
-    if (step) changeProgress(box, String(Number(control(box, "progress").value) + Number(step)));
-  });
+// Runs for the page, and again for a form that arrives later (add.js).
+function setUpControls(root) {
+  for (const box of root.querySelectorAll("[data-controls]")) {
+    const watched = box.querySelector("[data-watched]"); // only films and one-episode specials
+    box.addEventListener("click", (event) => {
+      const dot = event.target.closest(".dots button");
+      if (dot) changeControl(box, "rating", control(box, "rating").value === dot.value ? "" : dot.value);
+      const step = event.target.dataset.step;
+      if (step) changeProgress(box, String(Number(control(box, "progress").value) + Number(step)));
+    });
 
-  control(box, "status").addEventListener("change", (event) => {
-    changeControl(box, "status", event.target.value);
-    const total = box.querySelector(".progress")?.dataset.total;
-    if (event.target.value === "Completed" && total) {
-      // Never down: you can be ahead of the count of a manga that is still running.
-      changeControl(box, "progress", String(Math.max(Number(total), Number(control(box, "progress").value))));
-    }
-    else if (watched && event.target.value !== "Completed") changeControl(box, "progress", "0");
-  });
+    control(box, "status").addEventListener("change", (event) => {
+      changeControl(box, "status", event.target.value);
+      const total = box.querySelector(".progress")?.dataset.total;
+      if (event.target.value === "Completed" && total) {
+        // Never down: you can be ahead of the count of a manga that is still running.
+        changeControl(box, "progress", String(Math.max(Number(total), Number(control(box, "progress").value))));
+      }
+      else if (watched && event.target.value !== "Completed") changeControl(box, "progress", "0");
+    });
 
-  watched?.addEventListener("change", () => {
-    const done = watched.checked; // read first: changing a value redraws the checkbox
-    changeControl(box, "progress", done ? "1" : "0");
-    changeControl(box, "status", done ? "Completed" : "Plan to watch");
-  });
+    watched?.addEventListener("change", () => {
+      const done = watched.checked; // read first: changing a value redraws the checkbox
+      changeControl(box, "progress", done ? "1" : "0");
+      changeControl(box, "status", done ? "Completed" : "Plan to watch");
+    });
 
-  const input = control(box, "progress");
-  // Keeps typed numbers whole and between 0 and the total.
-  const typed = () => String(Math.min(Math.max(Math.trunc(Number(input.value)), 0), Number(input.max)));
-  input?.addEventListener("input", () => {
-    if (input.value !== "") changeProgress(box, typed()); // empty: still typing
-  });
-  input?.addEventListener("change", () => {
-    if (input.value === "") changeProgress(box, "0");
-  });
+    const input = control(box, "progress");
+    // Keeps typed numbers whole and between 0 and the total.
+    const typed = () => String(Math.min(Math.max(Math.trunc(Number(input.value)), 0), Number(input.max)));
+    input?.addEventListener("input", () => {
+      if (input.value !== "") changeProgress(box, typed()); // empty: still typing
+    });
+    input?.addEventListener("change", () => {
+      if (input.value === "") changeProgress(box, "0");
+    });
 
-  showControls(box);
+    showControls(box);
+  }
+
+  // A checkbox with data-opens="<id>" shows that panel while it is ticked. A disabled panel sends nothing.
+  for (const checkbox of root.querySelectorAll("[data-opens]")) {
+    checkbox.addEventListener("change", () => {
+      const panel = document.getElementById(checkbox.dataset.opens);
+      panel.hidden = panel.disabled = !checkbox.checked;
+    });
+  }
 }
-
-// A checkbox with data-opens="<id>" shows that panel while it is ticked. A disabled panel sends nothing.
-for (const checkbox of document.querySelectorAll("[data-opens]")) {
-  checkbox.addEventListener("change", () => {
-    const panel = document.getElementById(checkbox.dataset.opens);
-    panel.hidden = panel.disabled = !checkbox.checked;
-  });
-}
+setUpControls(document);

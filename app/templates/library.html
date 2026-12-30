@@ -6,7 +6,7 @@
 <h1>Library</h1>
 <div class="tabs">
   {% for key, label in tabs.items() %}
-  <a class="keep-q" href="{{ url_for('library', tab=key, sort=sort, q=q or None) }}" {% if key == tab %}aria-current="page"{% endif %}><span>{{ label }} <small>{{ counts[key] }}</small></span></a>
+  <a class="keep-q" data-count="{{ key }}" href="{{ url_for('library', tab=key, sort=sort, q=q or None) }}" {% if key == tab %}aria-current="page"{% endif %}><span>{{ label }} <small>{{ counts[key] }}</small></span></a>
   {% endfor %}
 </div>
 <div class="chips">
@@ -25,7 +25,7 @@
 </div>
 {% for row in rows %}
 {% set series = row.Collection %}
-<div class="library-row" data-name="{{ series.name }}">
+<div class="library-row" data-name="{{ series.name }}" data-row="{{ series.id }}" data-category="{{ series.category }}">
 <label class="pick" hidden><input type="checkbox" form="selected" name="collection_id" value="{{ series.id }}" aria-label="Select {{ series.name }}" autocomplete="off"></label>
 <a class="title-row" href="{{ url_for('series', collection_id=series.id) }}">
   <img src="{{ series.cover_url }}" alt="" loading="lazy">
@@ -50,8 +50,9 @@
   <p>No series here match “<span id="no-match-q"></span>”.</p>
   <button type="button" id="clear-q">Clear search</button>
 </div>
+<p class="empty" id="all-gone" hidden>Nothing in this tab yet.</p>
 <p class="note">The ring fills with your average score out of 10. {{ sort_note }}</p>
-<form class="save selected" id="selected" method="post" action="{{ url_for('delete_selected') }}" hidden>
+<form class="save selected" id="selected" method="post" action="{{ url_for('delete_selected') }}" data-restore="{{ url_for('restore') }}" hidden>
   <span id="selected-count" role="status"></span>
   <button type="button" id="select-all">Select all</button>
   <button class="danger" id="remove-selected">Remove</button>
@@ -59,4 +60,5 @@
 {% endif %}
 {{ confirm_box() }}
 <script src="{{ url_for('static', filename='library.js') }}"></script>
+<script src="{{ url_for('static', filename='keep-place.js') }}"></script>
 {% endblock %}

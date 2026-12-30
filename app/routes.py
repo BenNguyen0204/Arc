@@ -91,7 +91,7 @@ def discover():
         "discover.html", tabs=DISCOVER_TABS, tab=tab, genres=genres, genre=genre, hide=hide,
         sorts=series_lists.SORTS, sort=sort, back=request.query_string.decode("latin-1"),
         empty=not_ready() or ("You have all of these already. Try another genre." if hide else None),
-        **top_list(rows, updated_at, ok) | {"owned": {id for id, in series_lists.owned_roots(user_id)} if user_id else set()},
+        **top_list(rows, updated_at, ok) | {"owned": series_lists.owned_series(user_id) if user_id else {}},
     )
 
 
@@ -475,21 +475,29 @@ def own_entry(entry_id):
     ).first_or_404()
 
 
-def soft_delete(items, back_to="library"):
-    """Hides series and entries, and shows "Removed. Undo" on the next page. The rows stay in the database.
+def removed_ids(items):
+    return {
+        "collection_id": [item.id for item in items if isinstance(item, Collection)],
+        "entry_id": [item.id for item in items if isinstance(item, Entry)],
+    }
+
+
+def mark_deleted(items):
+    """Hides series and entries. The rows stay in the database.
 
     A series hides everything in it, so its entries keep their own deleted_at.
     """
-    removed = {
-        "series": [item.id for item in items if isinstance(item, Collection)],
-        "entries": [item.id for item in items if isinstance(item, Entry)],
-        "back_to": back_to,
-    }
     for item in items:
         if item.deleted_at is None:
             item.deleted_at = db.func.now()
+
+
+def soft_delete(items, back_to="library"):
+    """Hides series and entries, and shows "Removed. Undo" on the next page."""
+    removed = removed_ids(items)
+    mark_deleted(items)
     db.session.commit()
-    flash(removed, "removed")
+    flash({"series": removed["collection_id"], "entries": removed["entry_id"], "back_to": back_to}, "removed")
 
 
 @app.post("/entries/<int:entry_id>/delete")
@@ -512,7 +520,12 @@ def delete_selected():
     ids = request.form.getlist("collection_id", type=int)
     if not ids:
         abort(400)
-    soft_delete([own_collection(id) for id in ids])
+    items = [own_collection(id) for id in ids]
+    if by_script():
+        mark_deleted(items)
+        db.session.commit()
+        return "", 204
+    soft_delete(items)
     return redirect(url_for("library"))
 
 
@@ -527,6 +540,8 @@ def restore():
         item.deleted_at = None
     collection_id = entries[0].collection_id if entries else None
     db.session.commit()
+    if by_script():
+        return "", 204
     if request.form.get("back_to") == "series" and collection_id:
         return redirect(url_for("series", collection_id=collection_id))
     return redirect(url_for("library"))
@@ -602,8 +617,35 @@ def create_collection():
         abort(400)
     back = request.form.get("back")  # only from Discover: its choices, so saving the checklist returns to them
     owned = my_anilist_ids()
-    if str(external_id) in owned:
-        return redirect(url_for("pick_entries", collection_id=owned[str(external_id)], back=back))
+    collection_id, entries, is_new = owned.get(str(external_id)), [], False
+    if collection_id is None:
+        try:
+            title, related, root = find_series(external_id, owned)
+        except anilist.AniListError:
+            if by_script():
+                abort(502)
+            error = "AniList isn't answering right now, so nothing was added. Try again in a minute."
+            return render_template("add.html", q="", results=[], error=error), 502
+        lock_user()
+        owned |= my_anilist_ids()  # again, because a double click may just have added it
+        collection_id = owned.get(title["external_id"])
+        if collection_id is None:
+            collection_id, is_new = series_for(owned, related, root)
+            entries = [new_entry(collection_id, title)]
+            db.session.add_all(entries)
+        db.session.commit()
+    if by_script():
+        return saved_series(collection_id, entries, is_new)
+    return redirect(url_for("pick_entries", collection_id=collection_id, back=back))
+
+
+def by_script():
+    """True for requests from add.js and library.js, which stay on their page and want data, not a new page."""
+    return "stay" in request.values
+
+
+def find_series(external_id, owned):
+    """(the title, ids related to it, the root its series is named after or None if you own something related)."""
     try:
         title = next(iter(anilist.titles([external_id])), None)
         if title is None:
@@ -613,33 +655,66 @@ def create_collection():
         if not related:
             root = anilist.franchise_root(external_id)
             related = anilist.related_ids(root["external_id"])
-    except anilist.AniListError:
-        error = "AniList isn't answering right now, so nothing was added. Try again in a minute."
-        return render_template("add.html", q="", results=[], error=error), 502
     finally:
         anilist.save_lookups()  # after an error too, so a second try has less to fetch
+    return title, related, root
+
+
+def series_for(owned, related, root):
+    """(id of the series a new title goes in, True if it was just made)."""
+    # A series that already holds part of this franchise gets the new entry; the best match wins.
+    matches = Counter(owned[id] for id in owned if id in related)
+    if matches:
+        return matches.most_common(1)[0][0], False
+    collection = Collection(
+        user_id=current_user.id,
+        name=root["title"],
+        category="anime",
+        cover_url=root["cover_url"],
+        cover_color=root["cover_color"],
+    )
+    db.session.add(collection)
+    db.session.flush()  # gives the collection its id
+    return collection.id, True
+
+
+def saved_series(collection_id, added, is_new=False, **more):
+    """What add.js needs after a save: the series, and what Undo has to take out again."""
+    collection = own_collection(collection_id)
+    undo = {"collection_id": [collection.id]} if is_new else {"entry_id": [entry.id for entry in added]}
+    return {
+        "name": collection.name, "url": url_for("series", collection_id=collection.id),
+        "edit": url_for("pick_entries", collection_id=collection.id), "undo": undo if added else None,
+        "in_library": True,
+    } | more
+
+
+@app.route("/add/<int:external_id>", methods=["GET", "POST"])
+def add_series(external_id):
+    """The checklist in the Add box, for a title you don't have yet. Nothing is added until it is saved."""
+    if not 0 < external_id < 2**31:
+        abort(404)
+    owned = my_anilist_ids()
+    if request.method == "GET" and str(external_id) in owned:
+        return pick_entries(owned[str(external_id)])
+    try:
+        titles = anilist.checklist([str(external_id)])
+        if not titles:
+            abort(404)
+        if request.method == "GET":
+            mangadex.add_chapters_out(titles)
+            return show_checklist("_checklist.html", titles, first=str(external_id), url=request.path)
+        picked = request.form.getlist("external_id")
+        _, related, root = find_series(external_id, owned) if picked else (None, None, None)
+    except anilist.AniListError:
+        abort(502)
     lock_user()
-    owned |= my_anilist_ids()  # again, because a double click may just have added it
-    collection_id = owned.get(title["external_id"])
-    if collection_id is None:
-        # A series that already holds part of this franchise gets the new entry; the best match wins.
-        matches = Counter(owned[id] for id in owned if id in related)
-        if matches:
-            collection_id = matches.most_common(1)[0][0]
-        else:
-            collection = Collection(
-                user_id=current_user.id,
-                name=root["title"],
-                category="anime",
-                cover_url=root["cover_url"],
-                cover_color=root["cover_color"],
-            )
-            db.session.add(collection)
-            db.session.flush()  # gives the collection its id
-            collection_id = collection.id
-        db.session.add(new_entry(collection_id, title))
-    db.session.commit()
-    return redirect(url_for("pick_entries", collection_id=collection_id, back=back))
+    owned |= my_anilist_ids()
+    collection_id, is_new = None, False
+    # Only make a series if something goes in it. A second click finds the titles already there.
+    if any(title["external_id"] in picked and title["external_id"] not in owned for title in titles):
+        collection_id, is_new = series_for(owned, related, root)
+    return save_checklist(titles, collection_id or owned.get(str(external_id)), is_new)
 
 
 @app.route("/collections/<int:collection_id>/add", methods=["GET", "POST"])
@@ -652,49 +727,87 @@ def pick_entries(collection_id):
     try:
         titles = anilist.checklist(ids)
     except anilist.AniListError:
+        if by_script():
+            abort(502)
         error = "AniList isn't answering right now. Reload this page in a minute."
     if request.method == "POST" and not error:
         lock_user()
-    else:
-        mangadex.add_chapters_out(titles)
-    owned = {e.external_id: e for e in my_entries().filter(Entry.source == "anilist")}
-    if request.method == "POST" and not error:
-        picked = set(request.form.getlist("external_id"))
-        removing = [own_entry(id) for id in request.form.getlist("remove", type=int)]
-        for title in titles:
-            id = title["external_id"]
-            entry = owned.get(id)
-            if entry in removing:
-                continue
-            if entry is None:
-                if id not in picked:
-                    continue
-                entry = new_entry(collection.id, title)
-                db.session.add(entry)
-            else:
-                entry.release_status = title["release_status"]
-                if title["latest_released"] is not None:
-                    entry.latest_released = title["latest_released"]
-            with db.session.no_autoflush:  # nothing is written until every item has been checked
-                apply_changes(entry, {field: request.form.get(f"{field}_{id}") for field in FIELDS})
-        if removing:
-            if request.form.get("remove_series") and not my_entries().filter(
-                Entry.collection_id == collection.id, Entry.id.notin_([entry.id for entry in removing])
-            ).count():
-                removing = [collection] + [e for e in removing if e.collection_id != collection.id]
-            soft_delete(removing)  # saves everything above too
-        else:
-            db.session.commit()
-            flash("Saved", "saved")
-        if "back" in request.args:
-            return redirect(url_for("discover") + "?" + request.args["back"])
-        return redirect(url_for("library"))
+        return save_checklist(titles, collection.id)
+    mangadex.add_chapters_out(titles)
+    template = "_checklist.html" if by_script() else "pick_entries.html"
+    return show_checklist(template, titles, collection, error), 502 if error else 200
+
+
+def show_checklist(template, titles, collection=None, error=None, first=None, url=None):
+    """first is the title that starts ticked, url is where Save sends the form. Both only matter in the Add box."""
     return fresh_page(
-        "pick_entries.html", collection=collection, titles=titles, owned=owned, error=error,
+        template, collection=collection, titles=titles, error=error, first=first,
+        url=url or url_for("pick_entries", collection_id=collection.id, back=request.args.get("back")),
+        owned={e.external_id: e for e in my_entries().filter(Entry.source == "anilist")},
         statuses_for=statuses_for, default_status=default_status, units=UNITS, ongoing=ONGOING,
         count_may_lag=count_may_lag,
-        entry_count=my_entries().filter(Entry.collection_id == collection.id).count(),
-    ), 502 if error else 200
+        entry_count=my_entries().filter(Entry.collection_id == collection.id).count() if collection else 0,
+    )
+
+
+def save_checklist(titles, collection_id, is_new=False):
+    """Saves what was ticked, unticked and changed. New titles go in this series."""
+    owned = {e.external_id: e for e in my_entries().filter(Entry.source == "anilist")}
+    picked = set(request.form.getlist("external_id"))
+    removing = [own_entry(id) for id in request.form.getlist("remove", type=int)]
+    added = []
+    for title in titles:
+        id = title["external_id"]
+        entry = owned.get(id)
+        if entry in removing:
+            continue
+        if entry is None:
+            if id not in picked:
+                continue
+            entry = new_entry(collection_id, title)
+            db.session.add(entry)
+            added.append(entry)
+        else:
+            entry.release_status = title["release_status"]
+            if title["latest_released"] is not None:
+                entry.latest_released = title["latest_released"]
+        with db.session.no_autoflush:  # nothing is written until every item has been checked
+            apply_changes(entry, {field: request.form.get(f"{field}_{id}") for field in FIELDS})
+    if removing and request.form.get("remove_series") and not my_entries().filter(
+        Entry.collection_id == collection_id, Entry.id.notin_([entry.id for entry in removing])
+    ).count():
+        removing = [own_collection(collection_id)] + [e for e in removing if e.collection_id != collection_id]
+    if by_script():
+        mark_deleted(removing)
+        db.session.commit()
+        mine = my_anilist_ids()
+        left = [mine[title["external_id"]] for title in titles if title["external_id"] in mine]
+        if not left and not removing:
+            abort(400)  # nothing was ticked
+        return saved_series(
+            collection_id or (left or [removing[0].collection_id])[0], added, is_new,
+            removed=removed_ids(removing) if removing else None, in_library=bool(left),
+        )
+    if removing:
+        soft_delete(removing)  # saves everything above too
+    else:
+        db.session.commit()
+        flash("Saved", "saved")
+    if "back" in request.args:
+        return redirect(url_for("discover") + "?" + request.args["back"])
+    return redirect(url_for("library"))
+
+
+@app.post("/undo-add")
+def undo_add():
+    """Undo right after adding: takes out exactly the series or entries named in the form."""
+    items = [own_collection(id) for id in request.form.getlist("collection_id", type=int)]
+    items += [own_entry(id) for id in request.form.getlist("entry_id", type=int)]
+    if not items:
+        abort(400)
+    mark_deleted(items)
+    db.session.commit()
+    return "", 204
 
 
 @app.get("/profile")
