@@ -127,13 +127,21 @@ def _above(media_found, seen):
     """Ids one hop towards the main story that aren't in `seen` yet. Adds them to `seen`.
 
     A film that retells a show often only has an ALTERNATIVE link to it, so that one is followed from a film to a show.
-    Not if the film has a prequel or parent, and never between shows: that would make all of Fate one series.
+    A one-episode special does the same if it retells exactly one show, like the one between Steins;Gate and Steins;Gate 0.
+    Not if it has a prequel or parent, and never between shows: that would make all of Fate one series.
     """
     above = _linked(media_found, seen, lambda type: type in UPWARD)
-    films = [media for media in media_found if media["format"] == "MOVIE"
-             and not any(edge["relationType"] in ("PREQUEL", "PARENT") for edge in media["relations"]["edges"])]
-    versions = _lookup(_linked(films, set(seen), lambda type: type == "ALTERNATIVE"))
-    shows = [id for id, media in versions.items() if media["format"] in SHOWS and id not in ANTHOLOGIES]
+    shows = []
+    for media in media_found:
+        special = media["format"] in ("OVA", "SPECIAL") and media.get("episodes") == 1
+        if not (special or media["format"] == "MOVIE") or any(
+            edge["relationType"] in ("PREQUEL", "PARENT") for edge in media["relations"]["edges"]
+        ):
+            continue
+        versions = _lookup(_linked([media], set(), lambda type: type == "ALTERNATIVE"))
+        retold = [id for id, version in versions.items() if version["format"] in SHOWS]
+        if not special or len(retold) == 1:
+            shows += [id for id in retold if id not in seen and id not in ANTHOLOGIES and id not in shows]
     seen.update(shows)
     return above + shows
 

@@ -146,6 +146,28 @@ class SeriesTest(unittest.TestCase):
         self.assertEqual(page.count("In library"), 1)
         self.assertNotIn("Childhood", page)
 
+    def test_a_special_that_retells_one_show_joins_it(self):
+        # The real links on AniList: Steins;Gate 0 only leads to a special, and only ALTERNATIVE joins that to the show.
+        titles = {
+            9253: media(9253, "Steins;Gate", 90, ("ALTERNATIVE", 21624), ("SIDE_STORY", 11577), year=2011),
+            11577: media(11577, "Déjà vu", 84, ("PARENT", 9253), format="MOVIE", year=2013),
+            21624: media(21624, "Divide By Zero", 80, ("ALTERNATIVE", 9253), ("SEQUEL", 21127), format="OVA", year=2015)
+            | {"episodes": 1},
+            21127: media(21127, "Steins;Gate 0", 84, ("PREQUEL", 21624), year=2018),
+        }
+        with patch.dict(MEDIA, titles, clear=True):
+            self.assertEqual(self.refresh(), 1)
+            self.assertEqual([(row.title, row.parts) for row in Series.query], [("Steins;Gate", 3)])
+        # A special about two shows, like Fate/Grand Order: First Order, or a whole remake, joins neither.
+        other = media(9000, "Other show", 70, year=2000)
+        two = titles[21624] | {"relations": {"edges": titles[21624]["relations"]["edges"] + [
+            {"relationType": "ALTERNATIVE", "node": {"id": 9000}}]}}
+        for special in (two, titles[21624] | {"episodes": 13}):
+            with patch.dict(MEDIA, titles | {21624: special, 9000: other}, clear=True):
+                self.refresh()
+            self.assertEqual({row.title: row.parts for row in Series.query},
+                             {"Steins;Gate": 2, "Steins;Gate 0": 1, "Other show": 1})
+
     def test_checklist_of_a_film_still_offers_its_sequel(self):
         with patch.dict(MEDIA, self.gurren(), clear=True), app.app_context():
             self.assertEqual({t["external_id"] for t in anilist.checklist(["4107"])}, {"2001", "4107", "4565"})
