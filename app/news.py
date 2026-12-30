@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from app import anilist, app, mangadex
+from app import anilist, app, mangadex, series
 from app.models import Collection, Entry, FeedPost, PostRead, db, insert
 
 SEASON, EPISODE, CHAPTERS, VOLUMES = "new season", "next episode", "new chapters", "new volumes"
@@ -124,7 +124,8 @@ def start_hourly_check():
     # with several processes, set NEWS_JOB=off and run scripts.check_news from the host's own scheduler.
     with _starting:
         if not _scheduler.running:
-            _scheduler.add_job(_check_quietly, "interval", hours=1, next_run_time=datetime.now(timezone.utc))
+            for job in (_check_quietly, _refresh_series_quietly):
+                _scheduler.add_job(job, "interval", hours=1, next_run_time=datetime.now(timezone.utc))
             _scheduler.start()
 
 
@@ -134,6 +135,15 @@ def _check_quietly():
             check()
         except anilist.AniListError:
             app.logger.warning("AniList isn't answering, so there was no news check. Trying again in an hour.")
+
+
+def _refresh_series_quietly():
+    """The lists on Discover and Recommend, once a day. Asked every hour, so a failed try is soon repeated."""
+    with app.app_context():
+        try:
+            series.refresh_if_old()
+        except anilist.AniListError:
+            app.logger.warning("AniList isn't answering, so the series lists are the old ones. Trying again in an hour.")
 
 
 # Showing it

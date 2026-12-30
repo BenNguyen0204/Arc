@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import anilist, app, login_manager, mangadex, news
+from app import series as series_lists
 from app.models import ONGOING, UNITS, Collection, Entry, EntryGenre, User, count_may_lag, db
 from app.stats import stats_for
 
@@ -61,9 +62,9 @@ def logout():
 
 
 # One line per tab: address, label, a function that takes a genre (or None) and returns
-# (rows, updated_at, ok) as described in anilist.top_anime, and one that returns the genres.
+# (rows, updated_at, ok), and one that returns the genres.
 DISCOVER_TABS = {
-    "anime": ("Top anime", anilist.top_anime, anilist.anime_genres),
+    "anime": ("Top anime", series_lists.top_anime, anilist.anime_genres),
 }
 
 
@@ -75,12 +76,18 @@ def discover():
     _, get_rows, get_genres = DISCOVER_TABS[tab]
     genres = get_genres()
     genre = request.args.get("genre") or None
-    # Only real genres, so made-up addresses can't fill the cache.
     if genre and genres and genre not in genres:
         abort(404)
+    owned = {id for id, in series_lists.owned_roots(current_user.id)} if current_user.is_authenticated else set()
     return render_template(
-        "discover.html", tabs=DISCOVER_TABS, tab=tab, genres=genres, genre=genre, **top_list(*get_rows(genre))
+        "discover.html", tabs=DISCOVER_TABS, tab=tab, genres=genres, genre=genre,
+        **top_list(*get_rows(genre)) | {"owned": owned, "empty": not_ready()},
     )
+
+
+def not_ready():
+    """What to say on a new site, while the first list is still being made."""
+    return None if series_lists.updated_at() else "The list is being put together. Come back in about 10 minutes."
 
 
 def top_list(rows, updated_at, ok):
@@ -138,15 +145,13 @@ def recommend():
     genres = anilist.anime_genres()
     default, reason = default_genre()
     genre = request.args.get("genre") or default
-    # Only real genres, so made-up addresses can't fill the cache.
     if genres and genre not in genres:
         abort(404)
-    owned = {e.external_id for e in my_entries().filter(Entry.source == "anilist")}
-    rows, ok = anilist.recommendations(genre, owned)
+    rows = series_lists.recommendations(genre, current_user.id)
     # Fresh, so a title you just added is gone.
     return fresh_page(
-        "recommend.html", genres=genres, genre=genre, reason=reason, rows=rows, ok=ok, hours=None, owned=set(),
-        empty=f"You've seen all the top {genre} anime. Try another genre.",
+        "recommend.html", genres=genres, genre=genre, reason=reason, rows=rows, ok=True, hours=None, owned=set(),
+        empty=not_ready() or f"You've seen all the top {genre} anime. Try another genre.",
     )
 
 

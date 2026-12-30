@@ -11,20 +11,23 @@
 {% endif %}
 <ol class="titles">
   {% for t in rows %}
+  {# show is set on Releases, where a row is one title. Elsewhere it is a whole series. #}
   <li class="title-row{% if ranked %} ranked{% endif %} scored">
     {% if ranked %}<div class="rank">{{ loop.index }}</div>{% endif %}
     <img src="{{ t.cover_url }}" alt="" loading="lazy">
     <span>{{ t.title }}
-      <small>{% if t.year and not show %}{{ t.year }} · {% endif %}{{ t.format }}</small>
-      <small>{{ t.genres[:3]|join(", ") }}</small>
+      <small>{% if show %}{{ t.format }}{% else %}{{ "%.1f"|format(t.score) }} · {{ t.parts }} {{ "part" if t.parts == 1 else "parts" }}{% endif %}</small>
+      <small>{{ (t.genres if show else t.genres.split(", "))[:3]|join(", ") }}</small>
       {% if show %}<small class="when">{% include "_release_when.html" %}</small>{% endif %}</span>
     {% if not show %}{{ ring(t.score) }}{% endif %}
     <div class="action">
-      {% if (t.source, t.external_id) in owned %}
+      {% if show and (t.source, t.external_id) in owned %}
       In your library
+      {% elif not show and t.root_id in owned %}
+      <span class="tag">In library</span>
       {% else %}
       <form method="post" action="{{ url_for('create_collection') }}">
-        <button name="external_id" value="{{ t.external_id }}" aria-label="Add {{ t.title }} to library" data-saving="Adding…">Add to library</button>
+        <button name="external_id" value="{{ t.external_id if show else t.first_id }}" aria-label="Add {{ t.title }} to library" data-saving="Adding…">Add to library</button>
       </form>
       {% endif %}
     </div>

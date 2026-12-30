@@ -80,6 +80,15 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] Save sends everything in one request, then shows “Saved”, or “Removed. Undo” if something was removed.
 - [ ] Music videos and trailers (AniList format MUSIC) and titles linked only as CHARACTER or OTHER are not listed.
 
+## Discover and Recommend
+
+- [ ] Both show series, not seasons. Titles are grouped by their main title (see Grouping into series), with its name and poster.
+- [ ] Series score: the plain average of the AniList scores of its TV, TV short, ONA and movie parts. Parts without a score are skipped. The row says how many counted: “8.7 · 5 parts”.
+- [ ] A series has a genre if any of those parts has it.
+- [ ] Discover: the 50 best series. Ones you have any part of say “In library”.
+- [ ] Recommend: the 20 best series in a genre that you have no part of. New seasons of series you have only show in Releases.
+- [ ] The app builds the lists in the background, once a day. The pages only read the database.
+
 ## Releases feed
 
 A timeline of news, newest first, that updates as soon as a new season, episode, chapter or volume is announced or released.
@@ -147,6 +156,8 @@ A user has many collections (series); a collection has many entries; feed posts 
 | anilist\_cache | anilist\_id, data (JSON: the title and the ids it links to), fetched\_at. Reused for 1 day if RELEASING or NOT\_YET\_RELEASED, otherwise 7 days. Shared by all users |
 | entry\_genres | entry\_id, genre (one row per genre, from AniList) |
 | feed\_posts | id, source, external\_id (the title in the library), kind (new season / next episode / new chapters / new volumes), number (episode, chapter or volume; for a new season its AniList id), title, body, release\_at, when (out / upcoming), created\_at. Unique on source, external\_id, kind and number. Shared by all users |
+| series | root\_id (AniList id of the main title), title, cover\_url, first\_id (first anime, for “Add to library”), score, parts (how many have a score), popularity, genres, updated\_at. Shared by all users |
+| series\_parts | external\_id, root\_id: which series each AniList title belongs to |
 | post\_reads | user\_id, post\_id, read\_at |
 
 ## Non-functional

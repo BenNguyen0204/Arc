@@ -1,10 +1,9 @@
 """Uses a temporary in-memory database and a fake AniList."""
 import unittest
-from datetime import timedelta
 from unittest.mock import patch
 
-from app import anilist
-from app.models import ApiCache, Collection, Entry, EntryGenre, User, db
+from app import series
+from app.models import Collection, Entry, EntryGenre, User, db
 from tests import app
 
 from scripts.backfill_genres import backfill
@@ -15,11 +14,11 @@ def media(id, *genres):
         "id": id, "type": "ANIME", "format": "TV", "startDate": {"year": 2020},
         "title": {"romaji": f"Title {id}.", "english": None},
         "coverImage": {"large": f"https://img/{id}.jpg", "color": None},
-        "averageScore": 86, "genres": list(genres), "relations": {"edges": []},
+        "averageScore": 86, "popularity": 1000 - id, "genres": list(genres), "relations": {"edges": []},
     }
 
 
-# 60 Fantasy titles, so they take two pages. 1 to 3 are also Drama.
+# 60 Fantasy titles with the same score, so the best known come first: 1, 2, 3... They take two pages. 1 to 3 are also Drama.
 MEDIA = [media(i, "Fantasy", *(["Drama"] if i <= 3 else [])) for i in range(1, 61)] + [media(99, "Action")]
 
 
@@ -40,6 +39,8 @@ class RecommendTest(unittest.TestCase):
         self.addCleanup(db.session.remove)
         self.request = self.enterContext(patch("app.anilist._request", side_effect=fake_request))
         self.enterContext(patch("app.anilist._top_retry_at", 0))
+        with app.app_context():
+            series.refresh()
         self.client = self.sign_up("ana")
 
     def sign_up(self, name):
@@ -104,14 +105,14 @@ class RecommendTest(unittest.TestCase):
         self.assertIn("Your favourite genre: N/A", page)
         self.assertIn('aria-pressed="true">Drama<', page)
 
-    def test_owned_titles_are_skipped_across_pages(self):
+    def test_owned_titles_are_skipped(self):
         self.own(*[(i, None, ["Fantasy"]) for i in range(1, 36)])
         page = self.call("GET", "/recommend?genre=Fantasy").text
-        self.assertEqual(page.count('class="ring"'), 20)  # 15 left on page 1, 5 more from page 2
+        self.assertEqual(page.count('class="ring"'), 20)
         for id, shown in ((35, False), (36, True), (55, True), (56, False)):
             self.assertEqual(f"Title {id}." in page, shown, id)
 
-    def test_added_title_disappears_without_calling_anilist_for_the_list(self):
+    def test_added_title_disappears_without_calling_anilist(self):
         self.assertIn("Title 1.", self.call("GET", "/recommend?genre=Fantasy").text)
         self.call("POST", "/collections", data={"external_id": "1"})
         calls = self.request.call_count
@@ -126,24 +127,8 @@ class RecommendTest(unittest.TestCase):
         self.assertIn("You&#39;ve seen all the top Action anime. Try another genre.",
                       self.call("GET", "/recommend").text)
 
-    def test_made_up_genre_is_rejected_and_not_saved(self):
+    def test_made_up_genre_is_rejected(self):
         self.assertEqual(self.call("GET", "/recommend?genre=Nope").status_code, 404)
-        self.assertEqual([row.key for row in ApiCache.query], ["genres:anime"])
-
-    def test_failure_uses_saved_list_or_shows_a_message(self):
-        self.call("GET", "/recommend?genre=Fantasy")
-        for row in ApiCache.query:
-            row.fetched_at -= timedelta(hours=13)
-        db.session.commit()
-        self.request.side_effect = anilist.AniListError
-        page = self.call("GET", "/recommend?genre=Fantasy")
-        self.assertEqual(page.status_code, 200)
-        for text in ("Title 1.", "last saved copy", ">Drama<"):
-            self.assertIn(text, page.text)
-        page = self.call("GET", "/recommend?genre=Action")  # never saved
-        self.assertEqual(page.status_code, 200)
-        self.assertIn("load the list right now", page.text)
-        self.assertNotIn("seen all", page.text)
 
     def test_backfill(self):
         self.own((1, None, []), (99, None, []), (4, None, ["Kept"]))

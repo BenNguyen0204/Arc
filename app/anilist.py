@@ -15,19 +15,18 @@ from app.models import ONGOING, AnilistCache, ApiCache, db, insert
 
 MAX_AGE = timedelta(days=1)
 FINISHED_AGE = timedelta(days=7)  # for titles that aren't releasing or still to come
-FIELDS = "id type format status isAdult startDate { year month day } title { romaji english } coverImage { large color } genres episodes chapters volumes"
+FIELDS = "id type format status isAdult startDate { year month day } title { romaji english } coverImage { large color } genres episodes chapters volumes averageScore popularity"
 NEXT_EPISODE = "nextAiringEpisode { episode airingAt }"
 SEARCH = """query ($search: String) { Page(perPage: 30) {
   media(search: $search, isAdult: false, sort: SEARCH_MATCH) { %s } } }""" % FIELDS
 # The title, its neighbours, and the ids of their neighbours. One level deeper is useless: AniList then
 # answers with empty lists of links, which would look like "has no links".
-RELATED = """query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, isAdult: false) { %s
-  relations { edges { relationType(version: 2) node { %s
-    relations { edges { relationType(version: 2) node { id } } } } } } } } }""" % ((f"{FIELDS} {NEXT_EPISODE}",) * 2)
+WITH_LINKS = """%s relations { edges { relationType(version: 2) node { %s
+    relations { edges { relationType(version: 2) node { id } } } } } }""" % ((f"{FIELDS} {NEXT_EPISODE}",) * 2)
+RELATED = """query ($ids: [Int]) { Page(perPage: 50) { media(id_in: $ids, isAdult: false) { %s } } }""" % WITH_LINKS
+POPULAR = """query ($popularity: Int, $page: Int) { Page(page: $page, perPage: 50) {
+  media(type: ANIME, sort: SCORE_DESC, popularity_greater: $popularity, isAdult: false) { %s } } }""" % WITH_LINKS
 PAGE_SIZE = 50  # the most AniList allows
-TOP_ANIME = """query ($popularity: Int, $genres: [String], $page: Int) { Page(page: $page, perPage: 50) {
-  media(type: ANIME, sort: SCORE_DESC, popularity_greater: $popularity, isAdult: false, genre_in: $genres) {
-    %s averageScore } } }""" % FIELDS
 RELEASES = """query ($status: MediaStatus, $season: MediaSeason, $year: Int) { Page(perPage: 50) {
   media(type: ANIME, status: $status, season: $season, seasonYear: $year, sort: POPULARITY_DESC, isAdult: false) {
     %s %s } } }""" % (FIELDS, NEXT_EPISODE)
@@ -52,12 +51,12 @@ class AniListError(Exception):
 
 def search(text):
     text = " ".join(text.lower().split())[:100]
-    return _cached(f"search:v3:{text}", lambda: [_title(m) for m in _fetch(SEARCH, search=text) if _is_entry(m)])
+    return _cached(f"search:v3:{text}", lambda: [title(m) for m in _fetch(SEARCH, search=text) if _is_entry(m)])
 
 
 def titles(external_ids, fresh=False):
     """The titles with these ids. Ones AniList doesn't have are left out. fresh skips the saved copies."""
-    return [_title(media) for media in _lookup([int(id) for id in external_ids], fresh).values() if _is_entry(media)]
+    return [title(media) for media in _lookup([int(id) for id in external_ids], fresh).values() if _is_entry(media)]
 
 
 def library_news(external_ids):
@@ -73,8 +72,8 @@ def library_news(external_ids):
     finally:
         save_lookups()  # after an error too, so the next try has less to fetch
     return {
-        str(id): (_title(media), _next_episode(media), [
-            _title(linked[s]) for s in sequels[id] if s in linked and linked[s]["type"] == "ANIME" and _is_entry(linked[s])
+        str(id): (title(media), _next_episode(media), [
+            title(linked[s]) for s in sequels[id] if s in linked and linked[s]["type"] == "ANIME" and _is_entry(linked[s])
         ])
         for id, media in found.items()
     }
@@ -125,7 +124,61 @@ def franchise_root(external_id):
     """
     found = [media for media_found in _upward(external_id) for media in media_found if _is_entry(media)]
     main = [media for media in found if media["format"] in MAIN_FORMATS] or found
-    return _title(min(main, key=_start)) if main else None
+    return title(min(main, key=start)) if main else None
+
+
+def popular_ids(popularity):
+    """Ids of every anime that more than this many AniList users have in their list."""
+    ids, page = [], 1
+    while True:
+        fetched = _fetch(POPULAR, popularity=popularity, page=page)
+        _remember(fetched)
+        ids += [media["id"] for media in fetched if _is_entry(media)]
+        if len(fetched) < PAGE_SIZE:  # a short page is the last one
+            break
+        page += 1
+    if not ids:
+        raise AniListError("empty list")
+    return ids
+
+
+def franchises(ids, also=()):
+    """Groups these titles by franchise_root and finds the other parts. Returns [(root, [every part])], as AniList data.
+
+    Titles in `also` are only put in a group if one of `ids` made it.
+    """
+    roots, step = {}, sorted({*ids, *also})
+    seen, wanted = set(step), None
+    # shortcut: at most 8 links away from the titles asked for, raise if a very long series misses parts
+    for _ in range(8):
+        # Everything above these titles, 50 per request. After this franchise_root only reads from memory.
+        above, up = set(step), step
+        for _ in range(7):
+            up = _linked(_lookup(up).values(), above, lambda type: type in UPWARD)
+        for id in step:
+            root = franchise_root(id)
+            roots[id] = root and int(root["external_id"])
+        wanted = wanted or {roots[id] for id in ids} - {None}
+        step = _linked(_lookup([id for id in step if roots[id] in wanted]).values(), seen, lambda type: type not in UNRELATED)
+        if not step:
+            break
+    # franchise_root gives up after 6 hops, so a long story can end up with two roots. A prequel or sequel joins them.
+    for id in list(roots):
+        if roots[id] not in wanted:
+            continue
+        for other in _linked(_lookup([id]).values(), set(), lambda type: type in ("PREQUEL", "SEQUEL")):
+            if roots.get(other) in wanted and roots[other] != roots[id]:
+                pair = _lookup([roots[id], roots[other]])
+                keep, gone = sorted(pair, key=lambda root: start(pair[root]))
+                roots = {part: keep if root == gone else root for part, root in roots.items()}
+    parts = {}
+    for id, root in roots.items():
+        if root in wanted:
+            parts.setdefault(root, []).append(id)
+    known = _lookup([id for group in parts.values() for id in group])
+    # Copies saved before scores were stored
+    known |= _lookup([id for id, media in known.items() if "averageScore" not in media], fresh=True)
+    return [(_lookup([root])[root], [known[id] for id in group if id in known]) for root, group in parts.items()]
 
 
 def related_ids(external_id):
@@ -150,37 +203,6 @@ def _find_checklist(external_ids):
     return sorted(found.values(), key=lambda t: t["year"] or 9999)
 
 
-def top_anime(genre=None):
-    """Rows for the Discover page, best first. Returns (rows, updated_at, ok) and never raises.
-
-    ok is False when AniList failed: rows are then the last saved list, or empty if there is none.
-    Each row is the shared title format plus format and score (out of 10).
-    """
-    return _cached_list(
-        f"top:anime:{genre}" if genre else "top:anime", lambda: _load_top(popularity=50000, genre=genre)
-    )
-
-
-def recommendations(genre, owned, wanted=20):
-    """The best anime in a genre whose ids are not in `owned`. Returns (rows, ok) and never raises.
-
-    The saved pages are the same for everyone; owned titles are removed afterwards, on every request.
-    """
-    rows, seen, all_ok, page = [], set(owned), True, 1
-    while True:
-        titles, _, ok = _cached_list(
-            f"recommend:anime:{genre}:{page}", lambda: _load_top(popularity=30000, genre=genre, page=page)
-        )
-        all_ok = all_ok and ok
-        for title in titles:
-            if title["external_id"] not in seen:
-                seen.add(title["external_id"])
-                rows.append(title)
-        if len(rows) >= wanted or len(titles) < PAGE_SIZE:  # a short page is the last one
-            return rows[:wanted], all_ok
-        page += 1
-
-
 def genres_by_id(external_ids):
     """Genres for titles already saved: {external_id: [genre, ...]}. For scripts/backfill_genres.py."""
     return {
@@ -195,8 +217,9 @@ def anime_genres():
 
 
 def airing_this_season():
-    """Most popular anime airing now that started this season. Returns the same as top_anime.
+    """Most popular anime airing now that started this season. Returns (rows, updated_at, ok) and never raises.
 
+    ok is False when AniList failed: rows are then the last saved list, or empty if there is none.
     Each row is the shared title format plus next_episode: {number, airs_at (seconds since 1970)}, or None.
     """
     return _cached_list("releases:airing", _load_airing, hours=6)
@@ -217,23 +240,10 @@ def _load_releases(**filters):
     rows = []
     for media in _fetch(RELEASES, **filters):
         if _is_entry(media):
-            rows.append({**_title(media), "next_episode": _next_episode(media)})
+            rows.append({**title(media), "next_episode": _next_episode(media)})
     if not rows:
         raise AniListError("empty list")
     return rows[:30]
-
-
-def _load_top(popularity, genre=None, page=1):
-    rows = [
-        {
-            **_title(media),
-            "score": (media["averageScore"] or 0) / 10,
-        }
-        for media in _fetch(TOP_ANIME, popularity=popularity, genres=[genre] if genre else None, page=page)
-    ]
-    if not rows and not genre:  # a genre can really be empty, the full list can't
-        raise AniListError("empty list")
-    return rows
 
 
 def _load_genres():
@@ -274,7 +284,7 @@ def _find_series(first_id):
         if not step:
             break
         media_found = list(_lookup(step[:PAGE_SIZE]).values())
-        found += [_title(media) for media in media_found if _is_entry(media)]
+        found += [title(media) for media in media_found if _is_entry(media)]
         step = _linked(media_found, seen, lambda type: type in SAME_SERIES)
     return sorted(found, key=lambda t: t["year"] or 9999)
 
@@ -297,7 +307,6 @@ def _lookup(ids, fresh=False, finished_age=FINISHED_AGE):
     direct neighbours. "Not found" is remembered too. Call save_lookups() afterwards to keep the answers.
     """
     known = g.setdefault("anilist_known", {})
-    unsaved = g.setdefault("anilist_unsaved", {})
     missing = [id for id in ids if fresh or id not in known]
     old = {}
     if missing:
@@ -316,13 +325,19 @@ def _lookup(ids, fresh=False, finished_age=FINISHED_AGE):
                 raise
             known.update({id: old[id] for id in batch})  # old data beats an error page
             continue
-        neighbours = [edge["node"] for media in fetched for edge in media["relations"]["edges"]]
-        fetched = [m for m in neighbours if "relations" in m and not m["isAdult"]] + fetched
-        new = {id: {"id": id, "hidden": True} for id in batch} | {media["id"]: _short(media) for media in fetched}
-        known.update(new)
-        unsaved.update(new)
+        new = _remember(fetched, batch)
         missing = [id for id in missing if id not in new]  # may have come along as a neighbour
     return {id: known[id] for id in ids if "hidden" not in known[id]}
+
+
+def _remember(fetched, asked=()):
+    """Keeps these titles, and the neighbours that came with them, for this request. Returns them by id."""
+    neighbours = [edge["node"] for media in fetched for edge in media["relations"]["edges"]]
+    fetched = [m for m in neighbours if "relations" in m and not m["isAdult"]] + fetched
+    new = {id: {"id": id, "hidden": True} for id in asked} | {media["id"]: _short(media) for media in fetched}
+    g.setdefault("anilist_known", {}).update(new)
+    g.setdefault("anilist_unsaved", {}).update(new)
+    return new
 
 
 def save_lookups():
@@ -349,7 +364,7 @@ def _short(media):
     return {**media, "relations": {"edges": edges}}
 
 
-def _start(media):
+def start(media):
     date = media["startDate"]
     return date["year"] or 9999, date.get("month") or 13, date.get("day") or 32
 
@@ -358,7 +373,7 @@ def _is_entry(media):
     return media["format"] != "MUSIC"  # trailers and music videos
 
 
-def _title(media):
+def title(media):
     if media["format"] == "MOVIE":
         kind = "movie"
     elif media["format"] == "NOVEL":
@@ -397,6 +412,20 @@ def _fetch(query, **variables):
 
 
 def _request(query, **variables):
+    if not g.get("anilist_patient"):
+        return _ask(query, **variables)
+    # In the background: 20 a minute, which leaves some of AniList's 30 for visitors. After an error, wait out its limit.
+    for wait in (3, 65, 65):
+        db.session.commit()  # so no database transaction stays open while waiting
+        time.sleep(wait)
+        try:
+            return _ask(query, **variables)
+        except AniListError as error:
+            failure = error
+    raise failure
+
+
+def _ask(query, **variables):
     request = Request(
         "https://graphql.anilist.co",
         json.dumps({"query": query, "variables": variables}).encode(),

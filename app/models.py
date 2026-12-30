@@ -123,6 +123,27 @@ class PostRead(db.Model):
     read_at = timestamp(nullable=False, server_default=db.func.now())
 
 
+class Series(db.Model):
+    """One story on Discover and Recommend, all its seasons and films together. Shared by everyone. See series.py."""
+    __tablename__ = "series"
+    root_id = db.Column(db.Integer, primary_key=True, autoincrement=False)  # AniList id of the franchise root
+    title = db.Column(db.Text, nullable=False)
+    cover_url = db.Column(db.Text)
+    first_id = db.Column(db.Text, nullable=False)  # AniList id of the first anime, for "Add to library"
+    score = db.Column(db.Float, nullable=False)  # out of 10, the average of the parts that have a score
+    parts = db.Column(db.Integer, nullable=False)  # how many that are
+    popularity = db.Column(db.Integer, nullable=False)  # of the best known part
+    genres = db.Column(db.Text, nullable=False)  # "Action, Comedy", most common first
+    updated_at = timestamp(nullable=False)
+
+
+class SeriesPart(db.Model):
+    """Which series an AniList title belongs to, manga and light novels included."""
+    __tablename__ = "series_parts"
+    external_id = db.Column(db.Text, primary_key=True)
+    root_id = db.Column(db.ForeignKey("series.root_id"), nullable=False, index=True)
+
+
 class AnilistCache(db.Model):
     """AniList titles with the ids they link to, kept for 1 day while releasing or announced, else 7. Shared by everyone, so it has no user_id."""
     __tablename__ = "anilist_cache"
