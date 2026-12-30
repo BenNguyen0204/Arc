@@ -18,6 +18,7 @@
   <form>
     <input type="hidden" name="tab" value="{{ tab }}">
     {% if genre %}<input type="hidden" name="genre" value="{{ genre }}">{% endif %}
+    <input type="hidden" name="sort" value="{{ sort }}">
     <button {% if not hide %}name="hide" value="1"{% endif %} aria-pressed="{{ 'true' if hide else 'false' }}">Hide my series</button>
   </form>
   {% endif %}

@@ -59,6 +59,18 @@ class DiscoverTest(unittest.TestCase):
         self.assertNotIn("Add English 1 to library", page)
         self.assertIn("Add Romaji 2 to library", page)
 
+    def test_adding_returns_to_the_same_choices(self):
+        self.call("POST", "/signup", data={"username": "Ana", "password": "correct horse"})
+        page = self.call("GET", "/?genre=Action&hide=1&sort=newest").text
+        self.assertIn('name="back" value="genre=Action&amp;hide=1&amp;sort=newest"', page)
+        self.assertEqual(page.count('name="sort" value="newest"'), 2)  # the genre and Hide my series buttons keep it
+        for back in ("genre=Action&hide=1&sort=newest", "genre=Slice+of+Life", "", "//evil.example"):
+            for _ in range(2):  # the second time it is already in the library
+                checklist = self.call("POST", "/collections", data={"external_id": "1", "back": back}).location
+                self.assertEqual(self.call("POST", checklist).location, f"/?{back}" if back else "/")
+        checklist = self.call("POST", "/collections", data={"external_id": "1"}).location
+        self.assertEqual(self.call("POST", checklist).location, "/library")
+
     def test_genre_filter(self):
         self.assertIn('aria-pressed="true">All<', self.call("GET", "/").text)
         page = self.call("GET", "/?genre=Horror").text

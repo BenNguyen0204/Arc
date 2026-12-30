@@ -30,7 +30,6 @@ class User(UserMixin, db.Model):
     banner = db.deferred(db.Column(db.LargeBinary))
     avatar_at = timestamp()  # when it was uploaded; empty means there is no picture
     banner_at = timestamp()
-    discover_sort = db.Column(db.Text)  # the last sort picked on Discover, a key of series.SORTS
     created_at = created()
 
     # "Ben" and "ben" count as the same name.

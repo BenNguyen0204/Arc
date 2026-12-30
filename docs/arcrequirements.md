@@ -85,8 +85,9 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] Both show series, not seasons. Titles are grouped by their main title (see Grouping into series), with its name and poster.
 - [ ] Series score: the plain average of the AniList scores of its TV and movie parts. ONA and TV shorts only count if more than 50,000 AniList users have them. Manga, light novels and parts without a score never count. The row says how many counted: “8.7 · 5 parts”.
 - [ ] A series has a genre if any of those parts has it.
-- [ ] Discover: 50 series, sorted by Score, Popularity or Newest (when the newest part that is out started). Your last choice is remembered. Ones you have any part of say “In library”.
+- [ ] Discover: 50 series, sorted by Score, Popularity or Newest (when the newest part that is out started). Ones you have any part of say “In library”.
 - [ ] “Hide my series” (when logged in) shows the 50 best that you have no part of. New seasons of series you have only show in Releases.
+- [ ] Genre, sort and “Hide my series” stay on together, and after you add a series from Discover and save, you are back on Discover with the same choices. Opening Discover from the menu starts fresh.
 - [ ] Recommend: 20 series you have no part of, each with a reason such as “Because you rated Frieren 9”. Genres of series you rated 8 or more go up, genres of series below 5 go down, by at most one point. With fewer than 3 rated series, only the series score counts.
 - [ ] “Not interested” hides a series from both pages, with Undo for 5 seconds. Profile lists hidden series, each with Unhide.
 - [ ] “Genres I don’t want to see” on Profile hides every series with that genre from both pages, and its button on them.
@@ -155,7 +156,7 @@ A user has many collections (series); a collection has many entries; feed posts 
 
 | Table | Main columns |
 | --- | --- |
-| users | id, username (unique, ignoring capitals), password\_hash, bio, avatar and banner (JPEG files), avatar\_at and banner\_at (upload times), discover\_sort, created\_at |
+| users | id, username (unique, ignoring capitals), password\_hash, bio, avatar and banner (JPEG files), avatar\_at and banner\_at (upload times), created\_at |
 | collections | id, user\_id, name, category (anime / western), cover\_url, cover\_color, created\_at, deleted\_at |
 | entries | id, collection\_id, source (anilist / tmdb / books), external\_id, type (anime / manga / novel / movie / tv / book), title, season, cover\_url, status, rating (1 to 10, nullable), progress, progress\_unit (episode / chapter / volume / book), latest\_released (for anime, the total number of episodes; empty if unknown), release\_status (from AniList), note, deleted\_at |
 | anilist\_cache | anilist\_id, data (JSON: the title and the ids it links to), fetched\_at. Reused for 1 day if RELEASING or NOT\_YET\_RELEASED, otherwise 7 days. Shared by all users |

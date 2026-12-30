@@ -78,23 +78,18 @@ def discover():
     genre = request.args.get("genre") or None
     if genre and genres and genre not in genres:
         abort(404)
-    sort = request.args.get("sort")
-    if sort is not None and sort not in series_lists.SORTS:
+    sort = request.args.get("sort", "score")
+    if sort not in series_lists.SORTS:
         abort(404)
     user_id = current_user.id if current_user.is_authenticated else None
     if user_id:
-        if sort and sort != current_user.discover_sort:
-            current_user.discover_sort = sort
-            db.session.commit()
-        sort = current_user.discover_sort
         genres, genre = without_hidden(genres, genre)
-    sort = sort or "score"
     hide = user_id is not None and "hide" in request.args
     rows, updated_at, ok = get_rows(genre, user_id, hide, sort)
     # Fresh, so a series you just added is marked or gone.
     return fresh_page(
         "discover.html", tabs=DISCOVER_TABS, tab=tab, genres=genres, genre=genre, hide=hide,
-        sorts=series_lists.SORTS, sort=sort,
+        sorts=series_lists.SORTS, sort=sort, back=request.query_string.decode("latin-1"),
         empty=not_ready() or ("You have all of these already. Try another genre." if hide else None),
         **top_list(rows, updated_at, ok) | {"owned": {id for id, in series_lists.owned_roots(user_id)} if user_id else set()},
     )
@@ -605,9 +600,10 @@ def create_collection():
     external_id = request.form.get("external_id", type=int)
     if external_id is None or not 0 < external_id < 2**31:
         abort(400)
+    back = request.form.get("back")  # only from Discover: its choices, so saving the checklist returns to them
     owned = my_anilist_ids()
     if str(external_id) in owned:
-        return redirect(url_for("pick_entries", collection_id=owned[str(external_id)]))
+        return redirect(url_for("pick_entries", collection_id=owned[str(external_id)], back=back))
     try:
         title = next(iter(anilist.titles([external_id])), None)
         if title is None:
@@ -643,7 +639,7 @@ def create_collection():
             collection_id = collection.id
         db.session.add(new_entry(collection_id, title))
     db.session.commit()
-    return redirect(url_for("pick_entries", collection_id=collection_id))
+    return redirect(url_for("pick_entries", collection_id=collection_id, back=back))
 
 
 @app.route("/collections/<int:collection_id>/add", methods=["GET", "POST"])
@@ -690,6 +686,8 @@ def pick_entries(collection_id):
         else:
             db.session.commit()
             flash("Saved", "saved")
+        if "back" in request.args:
+            return redirect(url_for("discover") + "?" + request.args["back"])
         return redirect(url_for("library"))
     return fresh_page(
         "pick_entries.html", collection=collection, titles=titles, owned=owned, error=error,

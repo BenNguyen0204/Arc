@@ -11,7 +11,6 @@ def create():
         ("feed_posts", "number", "INTEGER NOT NULL"),  # nothing was saved in this table before it had a number
         ("feed_posts", "release_at", "TIMESTAMP WITH TIME ZONE"),
         ("series", "started", "TEXT"),
-        ("users", "discover_sort", "TEXT"),
         ("users", "avatar", "BYTEA"),
         ("users", "banner", "BYTEA"),
         ("users", "avatar_at", "TIMESTAMP WITH TIME ZONE"),

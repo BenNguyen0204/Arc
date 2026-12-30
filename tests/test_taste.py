@@ -126,7 +126,6 @@ class TasteTest(unittest.TestCase):
         for sort, order in (("score", ["Alpha", "Beta", "Gamma", "Delta"]), ("popularity", ["Beta", "Delta", "Gamma", "Alpha"]),
                             ("newest", ["Delta", "Beta", "Alpha", "Gamma"])):
             self.assertEqual(self.titles(f"/?sort={sort}"), order)
-            self.assertEqual(self.titles("/"), order)  # remembered
-            self.assertEqual(self.titles("/", self.bob)[0], "Alpha")
+            self.assertEqual(self.titles("/")[0], "Alpha")  # opening Discover again starts fresh
         self.assertEqual(self.titles("/?sort=popularity", app.test_client())[0], "Beta")
         self.assertEqual(self.call("GET", "/?sort=nope").status_code, 404)

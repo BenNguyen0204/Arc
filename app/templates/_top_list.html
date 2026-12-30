@@ -30,6 +30,7 @@
       <span class="tag">In library</span>
       {% else %}
       <form method="post" action="{{ url_for('create_collection') }}">
+        {% if back is defined %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
         <button name="external_id" value="{{ t.external_id if show else t.first_id }}" aria-label="Add {{ t.title }} to library" data-saving="Adding…">Add to library</button>
       </form>
       {% endif %}
