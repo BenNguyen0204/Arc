@@ -308,6 +308,7 @@ h1:has(+ .tabs) { padding-bottom: 4px; border-bottom: 0; }
 .tabs small { font-size: inherit; font-weight: 400; }
 .chips .search { flex: 1 1 220px; height: 44px; margin: 0; }
 .sorts { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--violet); color: #FFFFFF; font-size: 14px; font-weight: 600; text-decoration: none; }
 .sorts a { line-height: 42px; text-decoration: none; }
 .title-row > svg { flex-shrink: 0; }
 mark { padding: 2px 8px; border-radius: 999px; background: #FF6B4A; color: var(--ink); font-size: 12px; }
@@ -415,15 +416,26 @@ select.dropped { color: #B23A3A; }
 .stats + .stats { border-top: 1px solid var(--line); }
 .stats h2 { padding: 0; }
 .bars { display: flex; align-items: flex-end; margin-top: 16px; }
-.bars div { flex: 1; text-align: center; }
+.bars > * { position: relative; flex: 1; min-width: 0; color: inherit; text-decoration: none; text-align: center; }
 .bars b { font-size: 13px; }
 .bars i { display: block; margin: 4px 4px 0; border-radius: 8px 8px 2px 2px; background: var(--violet); }
 .bars .high { background: #FF6B4A; }
 .bars span { display: block; margin-top: 0; padding-top: 6px; border-top: 1px solid #CFCADC; color: var(--muted); font-size: 13px; }
-.stack { display: flex; gap: 2px; height: 14px; margin-top: 14px; border-radius: 999px; overflow: hidden; }
-.stack i { flex: 0 1 0; min-width: 4px; background: var(--type); }
-.legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px 16px; margin: 14px 0 0; padding: 0; font-size: 14px; list-style: none; }
-.legend li { display: flex; align-items: center; gap: 8px; }
+.bars a:hover i, .stack a:hover i { filter: brightness(0.88); }
+/* The colour is 14px, but the link around it is tall enough to tap */
+.stack { position: relative; display: flex; gap: 2px; height: 44px; }
+.stack a { display: flex; flex: 0 1 0; align-items: center; min-width: 4px; }
+.stack i { flex: 1; height: 14px; background: var(--type); }
+.stack a:first-child i { border-radius: 7px 0 0 7px; }
+.stack a:last-child i { border-radius: 0 7px 7px 0; }
+.stack a:only-child i { border-radius: 7px; }
+/* What a click on a chart does. Bars near an edge open it inwards, so it stays on the screen */
+[data-tip]:hover::after, [data-tip]:focus-visible::after { position: absolute; z-index: 2; bottom: calc(100% + 6px); left: 0; width: max-content; padding: 8px 12px; border-radius: 10px; background: var(--ink); color: #FFFFFF; font-size: 14px; font-weight: 600; line-height: 1.3; pointer-events: none; content: attr(data-tip); }
+.bars [data-tip]:nth-child(n+5)::after { left: 50%; translate: -50%; }
+.bars [data-tip]:nth-child(n+7)::after { right: 0; left: auto; translate: none; }
+.legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0 16px; margin: 0; padding: 0; font-size: 14px; list-style: none; position: relative; }
+.legend a { display: flex; align-items: center; gap: 8px; min-height: 44px; color: inherit; text-decoration: none; }
+.legend a:hover { text-decoration: underline; }
 .legend i { width: 10px; height: 10px; border-radius: 50%; background: var(--type); }
 .legend strong { margin-left: auto; }
 

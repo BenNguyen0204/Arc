@@ -27,6 +27,11 @@ function filter() {
     document.getElementById("all-gone").hidden = shown > 0 || Boolean(q);
     document.getElementById("no-match-q").textContent = input.value.trim();
   }
+  const count = document.getElementById("match-count"); // only when the list is filtered by score or type
+  if (count) {
+    const total = [...rows].reduce((sum, row) => sum + (row.hidden ? 0 : Number(row.dataset.matches)), 0);
+    count.textContent = `${total} ${total === 1 ? "entry" : "entries"}`;
+  }
   for (const link of document.querySelectorAll(".keep-q")) link.href = withSearch(link.href);
   history.replaceState(null, "", withSearch(location.href));
 }

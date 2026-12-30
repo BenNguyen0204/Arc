@@ -6,33 +6,48 @@
 <h1>Library</h1>
 <div class="tabs">
   {% for key, label in tabs.items() %}
-  <a class="keep-q" data-count="{{ key }}" href="{{ url_for('library', tab=key, sort=sort, q=q or None) }}" {% if key == tab %}aria-current="page"{% endif %}><span>{{ label }} <small>{{ counts[key] }}</small></span></a>
+  <a class="keep-q" data-count="{{ key }}" href="{{ url_for('library', tab=key, sort=sort, q=q or None, **filters) }}" {% if key == tab %}aria-current="page"{% endif %}><span>{{ label }} <small>{{ counts[key] }}</small></span></a>
   {% endfor %}
 </div>
+{% if filters %}
+{% set total = namespace(n=0) %}
+{% for row in rows %}{% set total.n = total.n + matches[row.Collection.id]|length %}{% endfor %}
+<div class="chips">
+  <a class="filter keep-q" href="{{ url_for('library', tab=tab, sort=sort, q=q or None) }}" title="Clear this filter">
+    <span>{{ filter_name }} · <span id="match-count">{{ total.n }} {{ "entry" if total.n == 1 else "entries" }}</span></span>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" role="img" aria-label="Clear"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+  </a>
+</div>
+{% endif %}
 <div class="chips">
   <form class="search" role="search">
     <input type="hidden" name="tab" value="{{ tab }}">
     <input type="hidden" name="sort" value="{{ sort }}">
+    {% for name, value in filters.items() if value %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#615C73" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
     <input type="search" id="library-q" name="q" value="{{ q }}" aria-label="Search your library" placeholder="Search your library" maxlength="100" autocomplete="off">
   </form>
   <div class="sorts" role="group" aria-label="Sort">
     {% for key, (label, _, _) in sorts.items() %}
-    <a class="keep-q" href="{{ url_for('library', tab=tab, sort=key, q=q or None) }}" {% if key == sort %}aria-current="true"{% endif %}>{{ label }}</a>
+    <a class="keep-q" href="{{ url_for('library', tab=tab, sort=key, q=q or None, **filters) }}" {% if key == sort %}aria-current="true"{% endif %}>{{ label }}</a>
     {% endfor %}
   </div>
   {% if rows %}<button type="button" id="select" aria-pressed="false">Select</button>{% endif %}
 </div>
 {% for row in rows %}
 {% set series = row.Collection %}
-<div class="library-row" data-name="{{ series.name }}" data-row="{{ series.id }}" data-category="{{ series.category }}">
+<div class="library-row" data-name="{{ series.name }}" data-row="{{ series.id }}" data-category="{{ series.category }}"{% if filters %} data-matches="{{ matches[series.id]|length }}"{% endif %}>
 <label class="pick" hidden><input type="checkbox" form="selected" name="collection_id" value="{{ series.id }}" aria-label="Select {{ series.name }}" autocomplete="off"></label>
 <a class="title-row" href="{{ url_for('series', collection_id=series.id) }}">
   <img src="{{ series.cover_url }}" alt="" loading="lazy">
   {{ ring(row.average, series.cover_color) }}
   <span>{{ series.name }}{% if series.id in new_ids %} <mark>New</mark>{% endif %}
+    {% for entry in matches[series.id] %}
+    <small>{{ entry.title|short_title(entry.type, series.name) }}{% if entry.rating %} ({{ entry.rating }}){% endif %}</small>
+    {% else %}
     <small>{{ kinds[series.id] }}</small>
-    <small>{{ row.rated_count }} of {{ row.entry_count }} {{ "entry" if row.entry_count == 1 else "entries" }} rated</small></span>
+    <small>{{ row.rated_count }} of {{ row.entry_count }} {{ "entry" if row.entry_count == 1 else "entries" }} rated</small>
+    {% endfor %}</span>
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9A95AA" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
 </a>
 <div class="row-menu">
@@ -43,7 +58,7 @@
 </div>
 </div>
 {% else %}
-<p class="empty">{{ "Nothing in this tab yet." if counts.all else "Your library is empty." }}</p>
+<p class="empty">{{ "No entries match this filter." if filters and not counts.all else "Nothing in this tab yet." if counts.all else "Your library is empty." }}</p>
 {% endfor %}
 {% if rows %}
 <div class="no-match" id="no-match" role="status" hidden>

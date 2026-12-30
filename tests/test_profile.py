@@ -30,7 +30,7 @@ class ProfileTest(unittest.TestCase):
     def page(self, client=None):
         """The main part of the page as plain text, so other panels can't match by accident."""
         html = self.call(client or self.ana, "GET", "/profile").text
-        self.chart = re.search(r'class="bars" role="img" aria-label="(.*?)"', html)
+        self.chart = re.search(r'class="bars" role="group" aria-label="(.*?)"', html)
         main = re.search("<main>(.*)</main>", html, re.S)[1]
         return re.sub(r"\s+", " ", re.sub("<[^>]+>", " ", main))
 
@@ -72,6 +72,20 @@ class ProfileTest(unittest.TestCase):
             self.assertNotIn(text, page)
         self.assertEqual(self.chart[1], "Score 1: 0, Score 2: 0, Score 3: 0, Score 4: 0, Score 5: 0, Score 6: 0, "
                                         "Score 7: 0, Score 8: 0, Score 9: 2, Score 10: 1")
+
+    def test_charts_open_the_library(self):
+        self.own("Frieren", ("anime", 10, "Completed", 28), ("anime", 10, "Completed", 5), ("manga", 9, "Reading", 1))
+        self.own("Your Name", ("movie", 10, "Completed", 1))
+        self.own("Gone", ("movie", 10, "Completed", 1), removed=True)
+        self.own("Bob's", ("movie", 10, "Completed", 1), name="bob")
+        html = self.call(self.ana, "GET", "/profile").text
+        self.assertIn('data-tip="3 entries rated 10 — click to see them"', html)
+        self.assertIn('data-tip="1 entry rated 9 — click to see it"', html)
+        self.assertNotIn("rating=8", html)  # nothing to open
+        self.assertEqual(html.count('href="/library?type=film"'), 2)  # the bar and the legend
+        for query, count in re.findall(r'href="/library\?(rating=\d+)" aria-label="(\d+) ', html):
+            library = self.call(self.ana, "GET", f"/library?{query}").text
+            self.assertEqual(re.search(r'id="match-count">(\d+) ', library)[1], count, query)
 
     def test_top_three(self):
         for title, *ratings in (("Low", 3), ("One nine", 9), ("Two nines", 9, 9), ("Ten", 10), ("Unrated", None)):

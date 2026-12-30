@@ -291,6 +291,11 @@ LIBRARY_SORTS = {
 }
 
 
+def type_address(type):
+    """An entry type as it is in the address: /library?type=film."""
+    return "film" if type == "movie" else type
+
+
 def my_series():
     """Rows of (Collection, average or None, entry_count, rated_count)."""
     return (
@@ -314,6 +319,17 @@ def library():
         abort(404)
     _, sort_note, order = LIBRARY_SORTS[sort]
     rows = my_series().order_by(*order, Collection.id.desc()).all()
+    # From the charts on Profile: only entries with this score or of this type, and the series they are in.
+    rating, type = request.args.get("rating"), request.args.get("type")
+    if rating not in (None, *map(str, range(1, 11))) or type not in (None, *map(type_address, TYPES)):
+        abort(404)
+    matches = {}
+    if rating or type:
+        type = next((key for key in TYPES if type_address(key) == type), None)
+        found = my_entries().filter(*[Entry.rating == int(rating)] if rating else [], *[Entry.type == type] if type else [])
+        for entry in found.order_by(Entry.id):
+            matches.setdefault(entry.collection_id, []).append(entry)
+        rows = [row for row in rows if row.Collection.id in matches]
     counts = {key: sum(key in ("all", row.Collection.category) for row in rows) for key in LIBRARY_TABS}
     held = {tuple(pair) for pair in my_entries().with_entities(Entry.collection_id, Entry.type).distinct()}
     kinds = {
@@ -322,7 +338,9 @@ def library():
     }
     return fresh_page(
         "library.html", tabs=LIBRARY_TABS, tab=tab, counts=counts, sorts=LIBRARY_SORTS, sort=sort, sort_note=sort_note,
-        rows=[row for row in rows if tab in ("all", row.Collection.category)], kinds=kinds,
+        rows=[row for row in rows if tab in ("all", row.Collection.category)], kinds=kinds, matches=matches,
+        filters={"rating": rating, "type": type and type_address(type)} if rating or type else {},
+        filter_name=" · ".join(filter(None, (rating and f"Rated {rating}", type and TYPES[type]))),
         q=request.args.get("q", ""),
         new_ids={item.series.id for item in [post for post in my_news().posts if post.unread] + my_news().waiting},
     )
@@ -795,7 +813,7 @@ def undo_add():
 @app.get("/profile")
 def profile():
     return fresh_page(
-        "profile.html", genre=favourite_genre(), labels=TYPES, bio_length=BIO_LENGTH,
+        "profile.html", genre=favourite_genre(), labels=TYPES, type_address=type_address, bio_length=BIO_LENGTH,
         genres=series_lists.genres(), hidden_genres=series_lists.hidden_genres(current_user.id),
         hidden_series=series_lists.hidden_series(current_user.id), **stats_for(current_user.id),
     )

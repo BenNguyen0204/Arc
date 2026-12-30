@@ -51,6 +51,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 - [ ] A **New** badge shows when the series has unread news or new chapters past your progress.
 - [ ] Search box filters the list by name as you type, from the first letter; names that start with the text come first, then names that contain it; no match shows a message and a Clear search button.
 - [ ] Sort: Top rated, A to Z (ignoring a leading “The”), Most entries, Recently added.
+- [ ] `/library?rating=10` and `/library?type=film` show only those entries, under their series. A chip on top says “Rated 10 · 92 entries” and clears the filter. Tabs, search and sort keep it.
 - [ ] A “…” menu on each row has “Remove from library”. The row goes away without reloading, with Undo for 5 seconds.
 - [ ] Clicking a row opens the series page, with a back button to the library.
 
@@ -126,8 +127,8 @@ For you:
 - [ ] Banner, avatar, name (the username) and a one-line bio you can edit, up to 160 characters.
 - [ ] Profile picture and background from your computer, by clicking the picture itself (only the file box opens) or its button in the Edit profile popup, which also holds the bio. The browser crops them (400×400 and 1280×340) and turns them into JPEG before uploading; at most 1 MB each. They are kept in the database, because Render’s free tier doesn’t keep files. Without one, the initial and the drawn banner show.
 - [ ] Headline counts: series, entries logged, entries finished.
-- [ ] **How you rate:** a bar chart of how many entries got each score from 1 to 10, plus your overall average.
-- [ ] **What you log:** a bar split by type (Anime, Manga, Light novel, TV, Films, Books) with counts, and total manga chapters read.
+- [ ] **How you rate:** a bar chart of how many entries got each score from 1 to 10, plus your overall average. Clicking a bar opens Library with those entries.
+- [ ] **What you log:** a bar split by type (Anime, Manga, Light novel, TV, Films, Books) with counts, and total manga chapters read. Clicking a type opens Library with those entries.
 - [ ] **Your top three** series by average score; on a tie, the one with more rated entries.
 - [ ] **Favourite genre**: the best rated one, from at least 3 rated entries.
 - [ ] Removed series and entries never count.

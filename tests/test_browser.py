@@ -310,6 +310,54 @@ class BrowserTest(unittest.TestCase):
           same(await page.evaluate(() => scrollY), 0, "the menu starts at the top");
         """)
 
+    def test_charts_open_a_filtered_library(self):
+        with app.app_context():
+            user = db.session.execute(db.text("SELECT id FROM users")).scalar()
+            for n, type, rating in ((1, "anime", 10), (2, "movie", 10), (3, "anime", 1), (4, "movie", 6)):
+                collection = Collection(user_id=user, name=f"Series {n}", category="anime", cover_url="/x.jpg")
+                db.session.add(collection)
+                db.session.flush()
+                db.session.add(Entry(collection_id=collection.id, source="anilist", external_id=str(n), type=type,
+                                     title=f"Series {n}: Season 1", status="Completed", rating=rating, progress=0))
+            db.session.commit()
+        self.run_code(HELPERS + """
+          const tip = (link) => link.evaluate((one) => getComputedStyle(one, "::after").content);
+          const names = () => page.locator(".library-row:visible").evaluateAll((all) => all.map((one) => one.dataset.name).join());
+          await page.goto(ADDRESS + "/profile");
+          const bar = page.getByRole("link", { name: "2 entries rated 10" });
+          same(await tip(bar), "none", "no tooltip at first");
+          await bar.hover();
+          same(await tip(bar), '"2 entries rated 10 — click to see them"', "tooltip on hover");
+          same(await bar.evaluate((one) => getComputedStyle(one).cursor), "pointer", "cursor");
+          same(await page.locator(".bars a").count(), 3, "bars with entries");
+          await page.setViewportSize({ width: 360, height: 700 });
+          for (const link of await page.locator(".bars a, .legend a").all()) {
+            await link.hover();
+            check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "tooltip fits on a phone");
+          }
+          await page.setViewportSize({ width: 1200, height: 800 });
+          await page.locator("body").press("Tab");
+          await page.locator(".bars a").nth(1).focus();
+          await page.keyboard.press("Tab");
+          check((await tip(bar)).includes("2 entries rated 10"), "tooltip on focus");
+          await page.keyboard.press("Enter");
+          await page.waitForURL(ADDRESS + "/library?rating=10");
+          same(await names(), "Series 1,Series 2", "rated 10");
+          await page.fill("#library-q", "Series 2");
+          same(await names(), "Series 2", "search inside the filter");
+          same(await page.locator("#match-count").innerText(), "1 entry", "count follows the search");
+          await page.getByRole("link", { name: "A to Z" }).click();
+          await page.waitForURL("**/library?*sort=name*");
+          same(await names(), "Series 2", "sorting keeps the filter and search");
+          await page.locator(".filter").click();
+          await page.fill("#library-q", "");
+          same(await names(), "Series 1,Series 2,Series 3,Series 4", "cleared");
+          await page.goto(ADDRESS + "/profile");
+          await page.locator(".stack a").nth(1).click();
+          await page.waitForURL(ADDRESS + "/library?type=film");
+          same((await names()).split(",").sort().join(), "Series 2,Series 4", "films");
+        """)
+
     def test_library_keeps_your_place(self):
         with app.app_context():
             user = db.session.execute(db.text("SELECT id FROM users")).scalar()

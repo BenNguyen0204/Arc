@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_ring.html" import ring %}
 {% block title %}Profile{% endblock %}
+{% macro tip(count, text) %}{{ count }} {{ "entry" if count == 1 else "entries" }} {{ text }} — click to see {{ "it" if count == 1 else "them" }}{% endmacro %}
 {% block content %}
 <button type="button" class="picture" data-picks="banner" aria-label="Change background" title="Change background">
 {% if current_user.banner_at %}
@@ -30,9 +31,10 @@
   {% if totals.rated %}
   <p>Entries at each score, out of {{ totals.rated }} rated. Your average is {{ "%.1f"|format(totals.average) }}.</p>
   {% set most = scores.values()|max %}
-  <div class="bars" role="img" aria-label="{% for n in range(1, 11) %}Score {{ n }}: {{ scores.get(n, 0) }}{{ ", " if not loop.last }}{% endfor %}">
+  <div class="bars" role="group" aria-label="{% for n in range(1, 11) %}Score {{ n }}: {{ scores.get(n, 0) }}{{ ", " if not loop.last }}{% endfor %}">
     {% for n in range(1, 11) %}
-    <div><b>{{ scores.get(n, "") }}</b><i{% if n >= 9 %} class="high"{% endif %} style="height: {{ (scores.get(n, 0) / most * 130)|round|int }}px"></i><span>{{ n }}</span></div>
+    {% set count = scores.get(n, 0) %}
+    <{% if count %}a href="{{ url_for('library', rating=n) }}" aria-label="{{ count }} {{ "entry" if count == 1 else "entries" }} rated {{ n }}" data-tip="{{ tip(count, "rated %d"|format(n)) }}"{% else %}div{% endif %}><b>{{ count or "" }}</b><i{% if n >= 9 %} class="high"{% endif %} style="height: {{ (count / most * 130)|round|int }}px"></i><span>{{ n }}</span></{{ "a" if count else "div" }}>
     {% endfor %}
   </div>
   {% else %}
@@ -44,11 +46,11 @@
   <p>{{ totals.entries }} {{ "entry" if totals.entries == 1 else "entries" }} across {{ totals.series }} series, {{ totals.chapters }} manga {{ "chapter" if totals.chapters == 1 else "chapters" }} read.</p>
   {% if types %}
   <div class="stack" aria-hidden="true">
-    {% for type in labels if type in types %}<i class="type {{ type }}" style="flex-grow: {{ types[type] }}"></i>{% endfor %}
+    {% for type in labels if type in types %}<a tabindex="-1" href="{{ url_for('library', type=type_address(type)) }}" style="flex-grow: {{ types[type] }}" data-tip="{{ labels[type] }}: {{ tip(types[type], "")|replace("  ", " ") }}"><i class="type {{ type }}"></i></a>{% endfor %}
   </div>
   <ul class="legend">
     {% for type, label in labels.items() if type in types %}
-    <li><i class="type {{ type }}"></i>{{ label }} <strong>{{ types[type] }}</strong></li>
+    <li><a href="{{ url_for('library', type=type_address(type)) }}" data-tip="{{ label }}: {{ tip(types[type], "")|replace("  ", " ") }}"><i class="type {{ type }}"></i>{{ label }} <strong>{{ types[type] }}</strong></a></li>
     {% endfor %}
   </ul>
   {% endif %}

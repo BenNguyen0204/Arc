@@ -78,6 +78,34 @@ class LibraryTest(unittest.TestCase):
             self.assertIn(text, page)
         self.assertEqual(self.call(self.ana, "GET", "/library?tab=nope").status_code, 404)
 
+    def test_filter_by_score_and_type(self):
+        self.own("Mixed", ("anime", 9), ("movie", 9), ("movie", 5), ("movie", None))
+        db.session.add(Entry(collection_id=self.dune, source="anilist", external_id="2", type="movie", title="Removed film",
+                             status="Completed", rating=9, deleted_at=db.func.now()))
+        db.session.commit()
+
+        def shown(query):
+            page = self.call(self.ana, "GET", f"/library?{query}").text
+            chip = re.search(r'class="filter.*?<span>(.*?)</span></span>', page, re.S)[1]
+            small = re.findall(r"<small>([^<]*)</small>\s", page.split('class="note"')[0])
+            return re.findall('data-name="(.*?)"', page), re.sub("<.*?>", "", chip), small
+
+        self.assertEqual(shown("rating=10"), (["The Apothecary Diaries"], "Rated 10 · 1 entry", ["anime (10)"]))
+        self.assertEqual(shown("rating=9&sort=name"), (["Dune", "Mixed"], "Rated 9 · 4 entries", [
+            "movie (9)", "movie (9)", "anime (9)", "movie (9)"]))
+        self.assertEqual(shown("type=film&sort=recent"), (["Mixed", "Dune"], "Films · 5 entries", [
+            "movie (9)", "movie (5)", "movie", "movie (9)", "movie (9)"]))
+        self.assertEqual(shown("type=film&rating=5")[1:], ("Rated 5 · Films · 1 entry", ["movie (5)"]))
+        self.assertEqual(shown("rating=9&tab=western")[:2], (["Dune"], "Rated 9 · 2 entries"))
+        self.assertEqual(shown("rating=3"), ([], "Rated 3 · 0 entries", []))
+        page = self.call(self.ana, "GET", "/library?rating=9&q=dune").text
+        self.assertIn("/library?tab=all&amp;sort=name&amp;q=dune&amp;rating=9", page)  # sorting keeps both
+        self.assertIn('href="/library?tab=all&amp;sort=rating&amp;q=dune" title="Clear', page)
+        self.assertIn('name="rating" value="9"', page)
+        self.assertNotIn('class="filter', self.call(self.ana, "GET", "/library").text)
+        for query in ("rating=11", "rating=0", "rating=x", "rating=", "type=nope", "type=movie"):
+            self.assertEqual(self.call(self.ana, "GET", f"/library?{query}").status_code, 404, query)
+
     def test_deleted_entries_and_series_do_not_count(self):
         Entry.query.filter_by(collection_id=self.dune, type="book").one().deleted_at = db.func.now()
         db.session.get(Collection, self.berserk).deleted_at = db.func.now()
