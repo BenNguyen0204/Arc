@@ -85,9 +85,9 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 
 ## Discover
 
-- [ ] Shows series, not seasons. Titles are grouped by their main title (see Grouping into series), with its name and poster.
+- [ ] Shows series, not seasons. Titles are grouped by their main title (see Grouping into series). The name and poster are those of the first show that is out, or the first film if there is no show. Manga, specials, trailers and music videos never give the name.
 - [ ] Series score: the plain average of the AniList scores of its TV and movie parts. ONA and TV shorts only count if more than 50,000 AniList users have them. Manga, light novels and parts without a score never count. The row says how many counted: “8.7 · 5 parts”.
-- [ ] A series has a genre if any of those parts has it.
+- [ ] A series has a genre if at least a tenth of those parts have it, or the one it is named after does. So one film with Music doesn’t make Detective Conan a music series. Music videos are left out of series completely.
 - [ ] 50 series, sorted by Score, Popularity or Newest (when the newest part that is out started). Ones you have any part of say “In library”.
 - [ ] “Hide my series” (when logged in) shows the 50 best that you have no part of. New seasons of series you have only show in Releases.
 - [ ] Genre, sort and “Hide my series” stay on together, and in the address, so Back and reload show the same list. Opening Discover from the menu starts fresh.
@@ -166,7 +166,7 @@ A user has many collections (series); a collection has many entries; feed posts 
 | anilist\_cache | anilist\_id, data (JSON: the title and the ids it links to), fetched\_at. Reused for 1 day if RELEASING or NOT\_YET\_RELEASED, otherwise 7 days. Shared by all users |
 | entry\_genres | entry\_id, genre (one row per genre, from AniList) |
 | feed\_posts | id, source, external\_id (the title in the library), kind (new season / next episode / new chapters / new volumes), number (episode, chapter or volume; for a new season its AniList id). A ticked title on All releases gets a row too, of kind “list airing” or “list soon”, title, body, release\_at, when (out / upcoming), created\_at. Unique on source, external\_id, kind and number. Shared by all users |
-| series | root\_id (AniList id of the main title), title, cover\_url, first\_id (first anime, for “Add to library”), score, parts (how many count), popularity, genres, started, updated\_at. Shared by all users |
+| series | root\_id (AniList id of its first show, or first film), title, cover\_url, first\_id (the same, for “Add to library”), score, parts (how many count), popularity, genres, started, updated\_at. Shared by all users |
 | hidden\_series | user\_id, root\_anilist\_id, hidden\_at |
 | hidden\_genres | user\_id, genre |
 | series\_parts | external\_id, root\_id: which series each AniList title belongs to |

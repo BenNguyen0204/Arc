@@ -33,19 +33,18 @@ def refresh():
         anilist.save_lookups()  # after an error too, so the next try has less to fetch
         g.anilist_patient = False
     now = datetime.now(timezone.utc)
-    rows = [row for root, parts in franchises if (row := _series(root, parts, now))]
-    saved = {row["root_id"] for row in rows}
+    # With the title anilist.py grouped them by, often a manga, so someone who only has that one owns the series too.
+    groups = [(row, {root["id"], *(part["id"] for part in parts)}) for root, parts in franchises if (row := _series(parts, now))]
     # All in one go, so a page never sees half a list.
     db.session.execute(db.delete(SeriesPart))
     db.session.execute(db.delete(Series))
-    if rows:
-        db.session.execute(db.insert(Series), rows)
+    if groups:
+        db.session.execute(db.insert(Series), [row for row, _ in groups])
         db.session.execute(db.insert(SeriesPart), [
-            {"external_id": str(id), "root_id": root["id"]}
-            for root, parts in franchises if root["id"] in saved for id in {root["id"], *(part["id"] for part in parts)}
+            {"external_id": str(id), "root_id": row["root_id"]} for row, ids in groups for id in ids
         ])
     db.session.commit()
-    return len(rows)
+    return len(groups)
 
 
 def refresh_if_old():
@@ -57,29 +56,31 @@ def refresh_if_old():
     return True
 
 
-def _series(root, parts, now):
+def _series(parts, now):
     """The row to save, or None if no part counts towards the score."""
     anime = [part for part in parts if part["type"] == "ANIME" and part["format"] in SCORED_FORMATS]
-    # Small web extras would pull a series down as much as a whole season, so short formats must be well known to count.
-    scores = [
-        part["averageScore"] for part in anime if part.get("averageScore")
-        and (part["format"] in ("TV", "MOVIE") or (part.get("popularity") or 0) > POPULARITY)
-    ]
+    # Small web extras and trailers would weigh as much as a whole season, so short formats must be well known to count.
+    main = [part for part in anime if part["format"] in ("TV", "MOVIE") or (part.get("popularity") or 0) > POPULARITY]
+    scores = [part["averageScore"] for part in main if part.get("averageScore")]
     if not scores:
         return None
-    genres = Counter(genre for part in anime for genre in part["genres"])
+    # Named after its first show, or its first film if it has no show. Akira is the film, not the show still to come.
+    out = [part for part in main if part.get("status") != "NOT_YET_RELEASED"] or main
+    root = min([part for part in out if part["format"] != "MOVIE"] or out, key=anilist.start)
     title = anilist.title(root)
+    # One odd film out of 36 doesn't make Detective Conan a music series: a genre needs a tenth of the parts, or the root.
+    genres = Counter(genre for part in main for genre in part["genres"])
+    genres = [genre for genre, count in genres.most_common() if count >= len(main) / 10 or genre in root["genres"]]
     dates = [
         "{:04}-{:02}-{:02}".format(date["year"], date.get("month") or 0, date.get("day") or 0)
         for part in anime if (date := part["startDate"])["year"] and part.get("status") != "NOT_YET_RELEASED"
     ]
     return {
         "root_id": root["id"], "title": title["title"], "cover_url": title["cover_url"],
-        # The root is often a manga, but someone adding from a list of anime wants the first season.
-        "first_id": str(min(anime, key=anilist.start)["id"]),
+        "first_id": str(root["id"]),
         "score": sum(scores) / len(scores) / 10, "parts": len(scores),
         "popularity": max(part.get("popularity") or 0 for part in anime),
-        "genres": ", ".join(genre for genre, _ in genres.most_common()),
+        "genres": ", ".join(genres),
         "started": max(dates, default=None), "updated_at": now,
     }
 

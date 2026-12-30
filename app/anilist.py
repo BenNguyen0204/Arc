@@ -179,6 +179,7 @@ def franchises(ids, also=()):
             roots[id] = root and int(root["external_id"])
         wanted = wanted or {roots[id] for id in ids} - {None}
         step = _linked(_lookup([id for id in step if roots[id] in wanted]).values(), seen, lambda type: type not in UNRELATED)
+        step = [id for id, media in _lookup(step).items() if _is_entry(media)]  # music videos are never a part
         if not step:
             break
     # The root of a title can have a root of its own. Then both groups are one series.

@@ -126,7 +126,7 @@ class PostRead(db.Model):
 class Series(db.Model):
     """One story on Discover, all its seasons and films together. Shared by everyone. See series.py."""
     __tablename__ = "series"
-    root_id = db.Column(db.Integer, primary_key=True, autoincrement=False)  # AniList id of the franchise root
+    root_id = db.Column(db.Integer, primary_key=True, autoincrement=False)  # AniList id of its first show, or first film
     title = db.Column(db.Text, nullable=False)
     cover_url = db.Column(db.Text)
     first_id = db.Column(db.Text, nullable=False)  # AniList id of the first anime, for "Add to library"

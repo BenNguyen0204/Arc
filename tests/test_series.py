@@ -71,17 +71,17 @@ class SeriesTest(unittest.TestCase):
 
     def test_seasons_become_one_series(self):
         self.assertEqual(self.refresh(), 2)
-        row = db.session.get(Series, 1)
-        self.assertEqual((row.title, row.cover_url, row.first_id), ("Gintama", "https://img/1.jpg", "2"))
-        self.assertEqual({p.external_id for p in SeriesPart.query.filter_by(root_id=1)}, {"1", "2", "3", "4", "5"})
+        row = db.session.get(Series, 2)  # the show, not the manga it comes from
+        self.assertEqual((row.title, row.cover_url, row.first_id), ("Gintama TV", "https://img/2.jpg", "2"))
+        self.assertEqual({p.external_id for p in SeriesPart.query.filter_by(root_id=2)}, {"1", "2", "3", "4", "5"})
         page = self.call("GET", "/").text
         self.assertEqual(page.count('class="ring"'), 2)
         self.assertNotIn("Gintama Season 2", page)
-        self.assertLess(page.index("Frieren"), page.index("https://img/1.jpg"))  # best first
+        self.assertLess(page.index("Frieren"), page.index("https://img/2.jpg"))  # best first
 
     def test_average_skips_parts_without_a_score(self):
         self.refresh()
-        row = db.session.get(Series, 1)
+        row = db.session.get(Series, 2)
         # 80 and 90. Not the film without a score, the OVA or the manga.
         self.assertEqual((row.score, row.parts, row.started), (8.5, 2, "2011-01-01"))
         self.assertIn("8.5 · 2 parts", self.call("GET", "/").text)
@@ -90,7 +90,7 @@ class SeriesTest(unittest.TestCase):
         extras = {
             12: media(12, "Mini", 70, ("PARENT", 10), format="ONA", popularity=11000),
             13: media(13, "Short", 60, ("PARENT", 10), format="TV_SHORT", popularity=11000),
-            14: media(14, "Big web season", 80, ("PREQUEL", 11), format="ONA"),
+            14: media(14, "Big web season", 80, ("PREQUEL", 11), format="ONA", year=2027),
             15: media(15, "Manga", 20, ("PARENT", 10), type="MANGA", format="MANGA", year=2024),
             16: media(16, "Novel", 10, ("PARENT", 15), type="MANGA", format="NOVEL", year=2025),
         }
@@ -166,10 +166,45 @@ class SeriesTest(unittest.TestCase):
             "Blue Literature Series": 1, "HUMAN LOST": 1,
         })
 
+    def test_conan_is_a_mystery_and_not_music(self):
+        # Like AniList: a manga, a show and many films, one of them about music, and a music video.
+        films = range(10, 45)
+        titles = {
+            1: media(1, "Conan manga", 80, ("ADAPTATION", 2), type="MANGA", format="MANGA", year=1994, genres=("Romance",)),
+            2: media(2, "Detective Conan", 81, ("SOURCE", 1), ("SIDE_STORY", 3), ("SIDE_STORY", 4), ("SIDE_STORY", 5),
+                     *(("SIDE_STORY", id) for id in films), year=1996, genres=("Mystery", "Comedy")),
+            3: media(3, "Theme song", 10, ("PARENT", 2), format="MUSIC", year=1990, genres=("Music",)),
+            4: media(4, "Trailer", 10, ("PARENT", 2), format="ONA", year=1991, popularity=500, genres=("Music",)),
+            5: media(5, "Special", 10, ("PARENT", 2), format="SPECIAL", year=1992, genres=("Music",)),
+            **{id: media(id, f"Film {id}", 75, ("PARENT", 2), format="MOVIE", year=1990 + id,
+                         genres=("Mystery", "Music") if id == 20 else ("Mystery", "Action")) for id in films},
+        }
+        with patch.dict(MEDIA, titles, clear=True):
+            self.refresh()
+        row = Series.query.one()
+        # Comedy is only in the show, but that is the one the series is named after.
+        self.assertEqual((row.title, row.parts, row.genres), ("Detective Conan", 36, "Mystery, Action, Comedy"))
+        parts = {part.external_id for part in SeriesPart.query}
+        self.assertNotIn("3", parts)
+        self.assertLessEqual({"1", "2", "4", "5"}, parts)  # the others still belong to it
+
+    def test_series_is_named_after_its_first_show(self):
+        def named(*titles):
+            with patch.dict(MEDIA, {title["id"]: title for title in titles}, clear=True):
+                self.refresh()
+            return Series.query.one().title
+
+        film = media(1, "Akira", 80, ("SEQUEL", 2), format="MOVIE", year=1988)
+        show = media(2, "Akira show", 80, ("PREQUEL", 1), year=2020)
+        self.assertEqual(named(film, show), "Akira show")
+        self.assertEqual(named(film, show | {"status": "NOT_YET_RELEASED"}), "Akira")
+        short = media(3, "Saiki", 80, ("SEQUEL", 4), format="TV_SHORT", year=2016)
+        self.assertEqual(named(short, media(4, "Saiki 2", 80, ("PREQUEL", 3), year=2018)), "Saiki")
+
     def test_genre_matches_if_any_part_has_it(self):
         self.refresh()
         page = self.call("GET", "/?genre=Drama").text
-        self.assertIn("https://img/1.jpg", page)
+        self.assertIn("https://img/2.jpg", page)
         self.assertNotIn("Frieren", page)
 
     def test_hide_my_series(self):
