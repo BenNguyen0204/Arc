@@ -28,6 +28,13 @@ def load_user(user_id):
     return db.session.get(User, int(user_id))
 
 
+@app.url_defaults
+def add_file_version(endpoint, values):
+    # The address of a CSS or JS file changes when the file does, so phones never keep an old one after a deploy.
+    if endpoint == "static":
+        values["v"] = int(os.path.getmtime(os.path.join(app.static_folder, values["filename"])))
+
+
 @app.before_request
 def start_news_check():
     # On the first visit, not on import: the scripts and the tests import the app too.

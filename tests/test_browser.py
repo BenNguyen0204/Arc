@@ -400,6 +400,39 @@ class BrowserTest(unittest.TestCase):
           same(await names(), "Series 1,Series 2,Series 3,Series 4", "All");
         """)
 
+    def test_menu_on_a_phone(self):
+        self.run_code(HELPERS + """
+          const menu = page.locator("#menu");
+          const button = page.locator(".menu-toggle");
+          const focused = (part) => part.evaluate((element) => element === document.activeElement);
+          await page.setViewportSize({ width: 375, height: 812 });
+          await page.goto(ADDRESS + "/");
+          check(await menu.isHidden(), "the menu starts hidden");
+          const bar = await page.locator(".topbar").boundingBox();
+          check((await page.locator(".glance .search").boundingBox()).y >= bar.y + bar.height, "search is below the top bar");
+          for (const close of [
+            () => page.keyboard.press("Escape"), () => button.click(), () => page.mouse.click(360, 500),
+          ]) {
+            await button.click();
+            await menu.waitFor();
+            same(await button.getAttribute("aria-expanded"), "true", "aria-expanded when open");
+            same(await button.getAttribute("aria-label"), "Close menu", "label when open");
+            check(await button.locator(".cross").isVisible(), "the icon is an X");
+            check(await focused(menu.locator("a:visible").first()), "focus is in the menu");
+            await close();
+            await menu.waitFor({ state: "hidden" });
+            same(await button.getAttribute("aria-expanded"), "false", "aria-expanded when closed");
+            check(await focused(button), "focus is back on the button");
+          }
+          await button.click();
+          same((await menu.locator("[aria-current=page]").innerText()).trim(), "Discover", "current page");
+          await menu.getByRole("link", { name: "Releases" }).click();
+          await page.waitForURL("**/releases*");
+          check(await menu.isHidden(), "a link closes the menu");
+          await page.setViewportSize({ width: 1280, height: 800 });
+          check(await menu.isVisible() && await button.isHidden(), "a computer shows the menu, without the button");
+        """)
+
     def test_library_keeps_your_place(self):
         with app.app_context():
             user = db.session.execute(db.text("SELECT id FROM users")).scalar()

@@ -1,4 +1,5 @@
 """Uses a temporary in-memory database, never the real one."""
+import re
 import unittest
 
 from app.models import User, db
@@ -27,6 +28,14 @@ class AuthTest(unittest.TestCase):
             response = self.call(client, "GET", path)
             self.assertEqual(response.status_code, 302)
             self.assertTrue(response.location.startswith("/login"))
+
+    def test_css_and_js_links_have_a_version(self):
+        links = re.findall(r'(?:href|src)="(/static/[^"]+)"', self.call(app.test_client(), "GET", "/login").text)
+        self.assertTrue(links)
+        for link in links:
+            self.assertRegex(link, r"\?v=\d+$")
+            with self.call(app.test_client(), "GET", link) as response:
+                self.assertEqual(response.status_code, 200)
 
     def test_signup_logout_login(self):
         client = app.test_client()
