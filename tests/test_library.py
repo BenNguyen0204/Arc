@@ -71,10 +71,10 @@ class LibraryTest(unittest.TestCase):
         self.assertEqual(self.call(self.ana, "GET", "/library?sort=nope").status_code, 404)
 
     def test_tabs(self):
-        self.assertEqual(self.names("?tab=western"), ["Dune"])
         self.assertEqual(self.names("?tab=anime"), ["The Apothecary Diaries", "berserk"])
-        page = self.call(self.ana, "GET", "/library?tab=western").text
-        for text in ("All <small>3<", "Anime &amp; manga <small>2<", "Films &amp; books <small>1<"):
+        page = self.call(self.ana, "GET", "/library").text
+        self.assertNotIn("Films &amp; books", page)
+        for text in ("All <small>3<", "Anime &amp; manga <small>2<"):
             self.assertIn(text, page)
         self.assertEqual(self.call(self.ana, "GET", "/library?tab=nope").status_code, 404)
 
@@ -96,7 +96,7 @@ class LibraryTest(unittest.TestCase):
         self.assertEqual(shown("type=film&sort=recent"), (["Mixed", "Dune"], "Films · 5 entries", [
             "movie (9)", "movie (5)", "movie", "movie (9)", "movie (9)"]))
         self.assertEqual(shown("type=film&rating=5")[1:], ("Rated 5 · Films · 1 entry", ["movie (5)"]))
-        self.assertEqual(shown("rating=9&tab=western")[:2], (["Dune"], "Rated 9 · 2 entries"))
+        self.assertEqual(shown("rating=9&tab=anime")[:2], (["Mixed"], "Rated 9 · 2 entries"))
         self.assertEqual(shown("rating=3"), ([], "Rated 3 · 0 entries", []))
         page = self.call(self.ana, "GET", "/library?rating=9&q=dune").text
         self.assertIn("/library?tab=all&amp;sort=name&amp;q=dune&amp;rating=9", page)  # sorting keeps both
@@ -141,7 +141,7 @@ class LibraryTest(unittest.TestCase):
         self.assertEqual(self.names("?genre=Drama,%20ACTION,"), ["berserk"])
         self.assertEqual(self.names("?genre=action&rating=10"), ["Known"])
         self.assertEqual(self.names("?genre=action&type=film"), ["Dune"])
-        self.assertEqual(self.names("?genre=action&tab=western"), ["Dune"])
+        self.assertEqual(self.names("?genre=action&tab=anime"), ["Known", "berserk"])
         self.assertEqual(chips("?genre=action"), {"Action": 3, "Drama": 1, "Sci-Fi": 1, "Slice of Life": 1})  # what is left
         self.assertEqual(chips("?genre=horror"), {"Horror": 0})
         self.assertIn("Nothing in your library matches", self.call(self.ana, "GET", "/library?genre=horror").text)
@@ -154,7 +154,7 @@ class LibraryTest(unittest.TestCase):
         Entry.query.filter_by(collection_id=self.dune, type="book").one().deleted_at = db.func.now()
         db.session.get(Collection, self.berserk).deleted_at = db.func.now()
         db.session.commit()
-        page = self.call(self.ana, "GET", "/library?tab=western").text
+        page = self.call(self.ana, "GET", "/library").text
         for text in ("Score 9.0 out of 10", "2 of 2 entries rated", "<small>Films</small>", "All <small>2<"):
             self.assertIn(text, page)
         self.assertEqual(self.call(self.ana, "GET", f"/collections/{self.berserk}").status_code, 404)
@@ -325,11 +325,11 @@ class LibraryTest(unittest.TestCase):
 
     def test_removing_updates_the_average(self):
         book = Entry.query.filter_by(collection_id=self.dune, type="book").one().id
-        self.assertIn("Score 8.7", self.call(self.ana, "GET", "/library?tab=western").text)
+        self.assertIn("Score 8.7", self.call(self.ana, "GET", "/library").text)
         self.call(self.ana, "POST", f"/entries/{book}/delete")
-        self.assertIn("Score 9.0", self.call(self.ana, "GET", "/library?tab=western").text)
+        self.assertIn("Score 9.0", self.call(self.ana, "GET", "/library").text)
         self.undo(self.ana, entry_id=book)
-        self.assertIn("Score 8.7", self.call(self.ana, "GET", "/library?tab=western").text)
+        self.assertIn("Score 8.7", self.call(self.ana, "GET", "/library").text)
 
     def test_remove_series_and_undo(self):
         path = f"/collections/{self.dune}"

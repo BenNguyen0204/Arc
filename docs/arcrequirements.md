@@ -2,19 +2,19 @@
 
 Dec 25, 2026 · @Ben
 
-Arc is a web app for tracking anime, manga, light novels, films and books, grouped by series, with your own ratings, reading progress, notes and a feed of new releases.
+Arc is a web app for tracking anime, manga and light novels, grouped by series, with your own ratings, reading progress, notes and a feed of new releases.
 
 ## Overview
 
 - **Name:** Arc.
-- **Who it’s for:** one person tracking what they watch and read, starting with anime, manga and light novels, later films, TV and books.
+- **Who it’s for:** one person tracking the anime they watch, with the manga and light novels that go with it. Other films, TV and books are future work.
 - **Core idea:** everything is grouped by series. A series such as Mushoku Tensei holds its anime seasons, manga and light novel as separate entries. Each entry is rated on its own, and the series score is the average of the rated entries.
 - **Four pages:** Discover (popular anime to add), Releases (a feed of news), Library (your series) and Profile (your stats).
 - **Stack:** Flask, PostgreSQL, HTML/CSS/JS, deployed on Render.
 
 ## Scope
 
-Build in this order. Version 1 covers anime, manga and light novels; films and books come after.
+Build in this order. The site only has anime for now, with its manga and light novels. I will work on other films, TV and books in the future.
 
 | Feature | Version | Notes |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 | Releases feed | 2 | New and upcoming seasons, episodes, chapters, volumes |
 | “New” badges and alerts on series with news | 2 | Driven by the feed and by unread chapters |
 | Profile page with stats | 2 |  |
-| Films, TV and books (TMDB, Open Library) | 3 | Same series model, Films & books tab |
+| Films, TV and books (TMDB, Open Library) | Future | Not in the site yet. Anime films are, because they come from AniList |
 | Weighted scores, import from MyAnimeList | Later |  |
 
 ## Grouping into series
@@ -44,8 +44,8 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 
 ## Library
 
-- [ ] Tabs: **All**, **Anime & manga**, **Films & books**, each with a count. Tabs only filter one shared library; they never split the data.
-- [ ] A series’ tab comes from its `category` (`anime` or `western`), set from the first entry added and changeable by hand. One series can mix sources, for example One Piece with anime, manga and the Netflix live action.
+- [ ] Tabs: **All** and **Anime & manga**, each with a count. Tabs only filter one shared library; they never split the data.
+- [ ] A series’ tab comes from its `category`, which is always `anime` for now.
 - [ ] Each row shows a small poster, the score ring, the name, the kinds of entries it holds and how many are rated.
 - [ ] The score ring fills in proportion to the series average out of 10.
 - [ ] A **New** badge shows when the series has unread news or new chapters past your progress.
@@ -60,7 +60,7 @@ Build in this order. Version 1 covers anime, manga and light novels; films and b
 
 - [ ] Header: series poster next to a large score ring with the average, plus “average of N rated of M entries”. Unrated entries don’t count.
 - [ ] Alert box when there is news (“Season 3 announced”) or unread chapters, with a button to the Releases feed.
-- [ ] Entries grouped by type: Anime, TV series, Films, Manga, Light novel, Books.
+- [ ] Entries grouped by type: Anime, Films (anime films), Manga, Light novel.
 - [ ] Each entry has its own poster: each anime season or film uses its own cover; manga and light novels use the volume 1 cover.
 - [ ] Rating: ten dots, tap dot N to rate N out of 10, tap the same dot again to clear.
 - [ ] Status shown under the entry title.
@@ -128,7 +128,7 @@ For you:
 - [ ] Profile picture and background from your computer, by clicking the picture itself (only the file box opens) or its button in the Edit profile popup, which also holds the bio. The browser crops them (400×400 and 1280×340) and turns them into JPEG before uploading; at most 1 MB each. They are kept in the database, because Render’s free tier doesn’t keep files. Without one, the initial and the drawn banner show.
 - [ ] Headline counts: series, entries logged, entries finished.
 - [ ] **How you rate:** a bar chart of how many entries got each score from 1 to 10, plus your overall average. Clicking a bar opens Library with those entries.
-- [ ] **What you log:** a bar split by type (Anime, Manga, Light novel, TV, Films, Books) with counts, and total manga chapters read. Clicking a type opens Library with those entries.
+- [ ] **What you log:** a bar split by type (Anime, Films, Manga, Light novel) with counts, and total manga chapters read. Clicking a type opens Library with those entries.
 - [ ] **Favourite genre**: the best rated one, from at least 3 rated entries.
 - [ ] Removed series and entries never count.
 - [ ] All stats recalculate when you change a rating or progress.
@@ -153,8 +153,8 @@ Each source sits behind its own search function that returns one shared format (
 | AniList GraphQL API | Search anime, manga, light novels; covers (`coverImage`, incl. its colour); related seasons and adaptations (`relations`); airing schedule and upcoming titles | 1 | Rate limits; cache titles and covers in the database instead of calling on every page load |
 | MangaDex API (or similar) | Latest chapter numbers for ongoing manga | 1 for the note on the checklist, 2 for the feed | Counts translated chapters, so it can be a few behind Japan |
 | MyAnimeList API | Possible import and news | Later | Whether a usable announcements source exists |
-| TMDB API | Films and TV, including film collections | 3 | Already used in CineMatch |
-| Open Library or Google Books | Books | 3 |  |
+| TMDB API | Films and TV, including film collections | Future | Already used in CineMatch |
+| Open Library or Google Books | Books | Future |  |
 
 ## Data model
 
@@ -163,8 +163,8 @@ A user has many collections (series); a collection has many entries; feed posts 
 | Table | Main columns |
 | --- | --- |
 | users | id, username (unique, ignoring capitals), password\_hash, bio, avatar and banner (JPEG files), avatar\_at and banner\_at (upload times), created\_at |
-| collections | id, user\_id, name, category (anime / western), cover\_url, cover\_color, created\_at, deleted\_at |
-| entries | id, collection\_id, source (anilist / tmdb / books), external\_id, type (anime / manga / novel / movie / tv / book), title, season, cover\_url, status, rating (1 to 10, nullable), progress, progress\_unit (episode / chapter / volume / book), latest\_released (for anime, the total number of episodes; empty if unknown), release\_status (from AniList), note, deleted\_at |
+| collections | id, user\_id, name, category (anime; western is kept for future films and books), cover\_url, cover\_color, created\_at, deleted\_at |
+| entries | id, collection\_id, source (anilist; tmdb and books in the future), external\_id, type (anime / manga / novel / movie; tv and book in the future), title, season, cover\_url, status, rating (1 to 10, nullable), progress, progress\_unit (episode / chapter / volume), latest\_released (for anime, the total number of episodes; empty if unknown), release\_status (from AniList), note, deleted\_at |
 | anilist\_cache | anilist\_id, data (JSON: the title and the ids it links to), fetched\_at. Reused for 1 day if RELEASING or NOT\_YET\_RELEASED, otherwise 7 days. Shared by all users |
 | entry\_genres | entry\_id, genre (one row per genre, from AniList) |
 | feed\_posts | id, source, external\_id (the title in the library), kind (new season / next episode / new chapters / new volumes), number (episode, chapter or volume; for a new season its AniList id). A ticked title on All releases gets a row too, of kind “list airing” or “list soon”, title, body, release\_at, when (out / upcoming), created\_at. Unique on source, external\_id, kind and number. Shared by all users |

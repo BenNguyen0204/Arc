@@ -255,7 +255,7 @@ def short_title(title, type, series_name):
     return rest if any(c.isalpha() for c in rest) else title
 
 
-LIBRARY_TABS = {"all": "All", "anime": "Anime & manga", "western": "Films & books"}
+LIBRARY_TABS = {"all": "All", "anime": "Anime & manga"}
 
 # AVG and COUNT skip empty ratings, so unrated entries never pull a score down.
 AVERAGE = db.func.avg(Entry.rating)
